@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Toolpath Quoting UI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <!-- The Toolpath typefaces this app uses: Open Sans (body) and Roboto Mono. Nunito, which
+         the theme names as `--font-display`, is not fetched because nothing here asks for it. -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Roboto+Mono:wght@400&display=swap"
+    />
+    <!--
+      Dark mode, set before the first paint so the page never flashes light and then switches.
+      `theme` is the key and `dark`/`light`/`system` the vocabulary the Toolpath Portal uses, so
+      the two apps agree about what the setting is called.
+    -->
+    <script>
+      try {
+        var theme = window.localStorage.getItem('theme')
+        var dark =
+          theme === 'dark' ||
+          ((theme === null || theme === 'system') &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.toggle('dark', dark)
+      } catch (_) {}
+    </script>
+  </head>
+  <body class="font-body text-gray dark:text-zinc-300">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

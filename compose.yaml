@@ -1,0 +1,71 @@
+# The quoting app and its Postgres on one machine:
+#
+#   cp .env.example .env    # then set TOOLPATH_API_KEY and ARTIFACT_URL_SECRET
+#   docker compose up --build
+#
+# and open http://localhost:3000. README.md ("Run with Docker Compose") says the rest.
+#
+# As it stands NOBODY SIGNS IN: whoever reaches the app uses it, and spends on your Toolpath key.
+# So the app is published on this machine only (127.0.0.1). Before you put it on a network, set
+# the OIDC_* settings and QUOTING_OPEN_ACCESS=false in .env, and serve it over https.
+name: toolpath-quoting
+
+x-app: &app
+  build: .
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://postgres:postgres@db:5432/quoting
+    APP_URL: ${APP_URL:-http://localhost:${QUOTING_PORT:-3000}}
+    QUOTING_OPEN_ACCESS: ${QUOTING_OPEN_ACCESS:-true}
+    # What the image and this file are built around, whatever .env says.
+    PORT: '3000'
+    STORAGE_LOCAL_DIR: /data
+
+services:
+  # Not published: only the app reaches it. Its data is in the `db` volume; back it up.
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: quoting
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready --username postgres --dbname quoting']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Applies the pending migrations, then stops. The app does not run them at startup.
+  migrate:
+    <<: *app
+    command: ['node_modules/.bin/tsx', 'server/data/migrate.ts']
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+
+  app:
+    <<: *app
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - '127.0.0.1:${QUOTING_PORT:-3000}:3000'
+    # Stored files of the `fs` storage driver; back it up with the database.
+    volumes:
+      - storage:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  db:
+  storage:

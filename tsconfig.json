@@ -1,0 +1,51 @@
+{
+  // Self-contained rather than extending a shared config package: tsx reads this file at runtime
+  // in the production image, where a dev-only package is not installed, and tsx drops a config
+  // whose `extends` it cannot resolve without a word, losing the decorator settings below.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["DOM", "DOM.Iterable", "ES2022"],
+    "skipLibCheck": true,
+    // The strict settings of @toolpath/dev-config's base config, copied: its lint rules assume them.
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true,
+    "noUncheckedSideEffectImports": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "erasableSyntaxOnly": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    // TypeORM entities are decorated classes. Only `experimentalDecorators` is enabled:
+    // `emitDecoratorMetadata` is not implemented by esbuild, which is what transforms the
+    // server in development, so every column in `server/data/entities` declares its own `type`
+    // rather than relying on inferred metadata. `useDefineForClassFields` is off because the
+    // class-fields semantics it turns on redefine an entity's properties as `undefined` after
+    // the decorators have populated them.
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "verbatimModuleSyntax": true,
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "src",
+    "server",
+    "oxlint.config.ts",
+    "vite.config.ts",
+    "vite.dedupe.ts",
+    "vitest.config.ts",
+    "vitest.integration.config.ts",
+    "docs/.vitepress/config.ts",
+    "docs/.vitepress/theme"
+  ]
+}

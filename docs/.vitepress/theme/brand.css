@@ -1,0 +1,101 @@
+/* The green of the app's icon (docs/public/icon.svg), dark enough for text on each background. */
+:root {
+  --vp-c-brand-1: #2f7a52;
+  --vp-c-brand-2: #3d8c62;
+  --vp-c-brand-3: #5da37a;
+  --vp-c-brand-soft: rgba(93, 163, 122, 0.14);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #5da37a, #2f7a52);
+}
+
+.dark {
+  --vp-c-brand-1: #8ed1a6;
+  --vp-c-brand-2: #74c091;
+  --vp-c-brand-3: #5da37a;
+  --vp-c-brand-soft: rgba(142, 209, 166, 0.16);
+  --vp-home-hero-name-background: linear-gradient(120deg, #8ed1a6, #5da37a);
+}
+
+/* The home page is its title, tagline and two buttons, in the middle of the page. */
+.VPHero .main {
+  margin: 0 auto;
+  text-align: center;
+}
+
+.VPHero .name,
+.VPHero .text,
+.VPHero .tagline {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.VPHero .actions {
+  justify-content: center;
+}
+
+/* The line under the name is smaller than the name, and on one line where the screen is wide. */
+.VPHero .text {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+@media (min-width: 768px) {
+  .VPHero .text {
+    max-width: none;
+    font-size: 32px;
+    line-height: 40px;
+  }
+
+  .VPHero .tagline {
+    max-width: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .VPHero {
+    padding-top: 80px !important;
+    padding-bottom: 40px !important;
+  }
+}
+
+/*
+  The app's video under the buttons, in the reader's colour scheme: full width where the screen
+  has room, and only as tall as the space under the buttons where it has not, so the home page
+  fits without scrolling.
+*/
+.home-screenshot {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 0 24px 48px;
+}
+
+.home-screenshot img,
+.home-screenshot video {
+  display: block;
+  margin: 0 auto;
+  width: auto;
+  max-width: 100%;
+  max-height: max(240px, calc(100svh - 400px));
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.12);
+}
+
+.home-screenshot video {
+  aspect-ratio: 16 / 9;
+  cursor: pointer;
+}
+
+.home-screenshot video:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 4px;
+}
+
+.home-screenshot .only-dark,
+.dark .home-screenshot .only-light {
+  display: none;
+}
+
+.dark .home-screenshot .only-dark {
+  display: block;
+}

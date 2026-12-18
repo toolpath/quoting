@@ -1,0 +1,16 @@
+# pnpm settings. This repository is one package, so the file lists no other packages.
+
+# Toolpath's packages may be installed as soon as they are published.
+minimumReleaseAgeExclude:
+  - '@toolpath/*'
+
+# The only dependencies whose install scripts run: they fetch their native binaries.
+allowBuilds:
+  esbuild: true
+  sharp: true
+
+# @hono/vite-dev-server imports vite but does not declare it.
+packageExtensions:
+  '@hono/vite-dev-server':
+    peerDependencies:
+      vite: '*'

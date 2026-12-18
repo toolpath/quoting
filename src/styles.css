@@ -1,0 +1,353 @@
+@import 'tailwindcss';
+/*
+ * Toolpath's design tokens — the colors, type scale, and fonts the Portal uses, and the `.dark`
+ * variant every Toolpath app selects dark mode with. The theme also points Tailwind's scanner at
+ * the component package's source, so the classes its primitives build are generated here.
+ */
+@import '@toolpath/ui/theme.css';
+
+/*
+ * The app's own source, by name. Tailwind scans the folder it is built in by itself, which is
+ * this app's folder when the app is built here. An app that is built in another folder and starts
+ * this one from its own entry gets these classes only because of this line.
+ */
+@source './';
+
+/*
+ * What the browser itself should draw in.
+ *
+ * `color-scheme` is the only way to tell it, and nothing else does: without it a dark page keeps
+ * light scrollbars, a light calendar behind `<input type="date">`, light number spinners, and a
+ * white flash between navigations. All of those are the browser's own furniture, drawn outside
+ * anything Tailwind can reach.
+ *
+ * The background belongs here too. Every page paints its own, but the element behind them does
+ * not — so the strip revealed by an overscroll bounce was white on a dark app, which is the one
+ * moment the whole window is visible at once.
+ */
+html {
+  color-scheme: light;
+  background-color: var(--color-gray-50);
+}
+
+html.dark {
+  color-scheme: dark;
+  background-color: var(--color-zinc-950);
+}
+
+/*
+ * What in the plan's workflow wants a look: a Note's mark, the leave rule's outline. A mark only,
+ * never text: amber dark enough for an icon on white, the theme's warning yellow on dark. Red stays
+ * DFM's and Not machined's, on icons only. `text-attention` and `border-attention` follow the theme.
+ */
+@theme {
+  --color-attention: #a87200;
+  /*
+   * What nothing machines: `NOT_MACHINED_COLOR` from `@toolpath/rules`, rank-1 red, as the part is
+   * painted and the DFM pills mark it. `face-colors.test.ts` holds the two equal.
+   */
+  --color-not-machined: #b91c1c;
+}
+
+.dark {
+  --color-attention: var(--color-warning);
+}
+
+/*
+ * Scrollbar utilities the component package's own markup asks for — its combobox, tabs, table and
+ * notification list all carry `hide-scrollbar`. The theme provides tokens, not utilities, so an
+ * application has to define these; the Portal carries the same block.
+ */
+.hide-scrollbar,
+.hide-scrollbar * {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.hide-scrollbar::-webkit-scrollbar,
+.hide-scrollbar *::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+
+.profile-line-item-amount input[type='number'] {
+  appearance: textfield;
+}
+
+.profile-line-item-amount input::-webkit-inner-spin-button,
+.profile-line-item-amount input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/*
+ * The clear button inside a search field.
+ *
+ * Ported from the Toolpath frontend's `global.css`. WebKit draws its own cancel button and offers
+ * no way to style it directly, so the native one is replaced: `appearance: none` removes the glyph
+ * and a mask paints an × in a colour of our choosing over a plain background box. Firefox draws no
+ * cancel button at all, which is why there is no standard-property fallback to write.
+ *
+ * `@toolpath/ui`'s `Input` puts `search-close-icon` on the element itself whenever its `type` is
+ * `search`, so the class is the package's, not something this app has to remember to add.
+ *
+ * The greys are this app's tokens rather than the literal values the frontend hard-codes — that
+ * file predates the shared palette and its comments say the numbers are approximations of it.
+ */
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  cursor: pointer;
+  background-color: var(--color-gray-200);
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 2 24 24'><path d='M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'/></svg>");
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+}
+
+/* A smaller field gets a smaller ×, so the button never crowds the text beside it. */
+input.search-close-icon::-webkit-search-cancel-button,
+input.search-close-icon.text-xs::-webkit-search-cancel-button {
+  width: 1rem;
+  height: 1rem;
+  background-color: var(--color-gray-300);
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z'/></svg>");
+}
+
+input[type='search']:hover::-webkit-search-cancel-button {
+  background-color: var(--color-gray-400);
+}
+
+/*
+ * Dark mode, which the source has no answer for: the mask paints a solid colour, so the light
+ * grey it uses would be all but invisible on a dark field.
+ */
+.dark input[type='search']::-webkit-search-cancel-button,
+.dark input.search-close-icon::-webkit-search-cancel-button {
+  background-color: var(--color-zinc-400);
+}
+
+.dark input[type='search']:hover::-webkit-search-cancel-button {
+  background-color: var(--color-zinc-100);
+}
+
+/*
+ * Printing a quote.
+ *
+ * The app is a fixed workspace: a full-height shell that never scrolls, holding resizable panes
+ * that clip their own overflow. Paper is the opposite — one column, as long as it needs to be —
+ * so print has to undo the layout rather than restyle it. The `print:` variants on the components
+ * do the parts Tailwind can express; these rules handle what react-resizable-panels sets inline,
+ * which nothing but `!important` can reach.
+ *
+ * The document itself is deliberately left alone. It is laid out to be read by a customer, and
+ * what comes out of the printer should be what was approved on screen.
+ */
+@media print {
+  [data-group],
+  [data-panel] {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    height: auto !important;
+    flex: none !important;
+  }
+
+  /* The drag handle between the panes has nothing to do on paper. */
+  [data-separator] {
+    display: none !important;
+  }
+
+  /*
+   * Backgrounds off. The workspace is grey so the white document stands out on it; on paper the
+   * page is already white, and a grey wash over every sheet is a lot of toner to say nothing.
+   */
+  body,
+  [data-panel] {
+    background: #fff !important;
+  }
+}
+
+/*
+ * The toolpath running round the animated logo, ported from the Toolpath frontend's `global.css`.
+ *
+ * The dash lengths and offsets are tuned to the 160-unit sides in `animated-logo.tsx`: a 120-unit
+ * dash with a 40-unit gap, started far enough back that the stroke enters from off the end rather
+ * than appearing part-drawn. The corners blink on the beat the strokes cross them.
+ */
+.animate-logo-corners path {
+  animation: animate-logo-corners linear 1.5s infinite;
+}
+
+/* A flash on the Plan page fades in (MAP64); reduced motion skips it, through `motion-safe`. */
+@keyframes flash-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/*
+ * Accept all on the timeline: the check pops forward and settles back, and a ring pulses out from
+ * it. Reduced motion shows the check without either, through `motion-safe`.
+ */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  45% {
+    transform: scale(1.35);
+  }
+  70% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes check-pulse {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes animate-logo-corners {
+  19.4999% {
+    opacity: 1;
+  }
+
+  19.5% {
+    opacity: 0;
+  }
+
+  55.4999% {
+    opacity: 0;
+  }
+
+  55.5% {
+    opacity: 1;
+  }
+}
+
+.animate-logo-path {
+  stroke-dasharray: 120 40;
+  stroke-dashoffset: 40;
+  stroke-linecap: round;
+  animation: animate-logo-path linear 1.5s infinite;
+}
+
+@keyframes animate-logo-path {
+  to {
+    stroke-dashoffset: -120;
+  }
+}
+
+.animate-logo-reverse-path {
+  stroke-dasharray: 120 40;
+  stroke-dashoffset: -80;
+  stroke-linecap: round;
+  animation: animate-logo-reverse-path linear 1.5s infinite;
+}
+
+@keyframes animate-logo-reverse-path {
+  to {
+    stroke-dashoffset: 80;
+  }
+}
+
+/*
+ * The 3D viewer's bar: `@toolpath/viewer`'s `ViewerToolbar`, drawn in this app's own look.
+ *
+ * The package ships `@toolpath/viewer/toolbar.css`, and it is left out on purpose. It is dark
+ * only; it styles every button inside the toolbar, which reaches the kit's `Toggle` and `Slider` in
+ * the row above the bar; and it sits outside any layer, so it would beat the Tailwind classes on
+ * those controls whatever their specificity. Instead this styles the package's documented class
+ * names with the classes the app's own toolbar buttons and the kit's `Tooltip` use, so the bar
+ * reads as part of the app in both themes.
+ */
+@layer components {
+  .viewer-toolbar-button {
+    @apply relative flex size-8 shrink-0 items-center justify-center rounded text-gray-300 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-info/75 active:translate-y-px dark:text-zinc-400;
+  }
+
+  .viewer-toolbar-button:not([aria-pressed='true']) {
+    @apply hover:bg-white/40 hover:text-gray dark:hover:bg-zinc-900 dark:hover:text-zinc-100;
+  }
+
+  .viewer-toolbar-button[aria-pressed='true'] {
+    @apply bg-white text-gray-600 shadow dark:bg-zinc-900 dark:text-zinc-100;
+  }
+
+  .viewer-toolbar-icon {
+    @apply size-5;
+  }
+
+  .viewer-toolbar-divider {
+    @apply mx-1 h-6 w-px shrink-0 bg-gray-200/70 dark:bg-zinc-800/70;
+  }
+
+  /*
+   * Never shown: each button's tip is the kit's `Tooltip` (`Tip` in `viewer-tools.tsx`), portalled
+   * so the bar can scroll sideways without clipping it. The package's own sits inside the button.
+   */
+  .viewer-toolbar-tooltip {
+    @apply hidden;
+  }
+
+  /*
+   * A control that cannot work yet (`Gated` in `viewer-tools.tsx`): greyed, its tip saying why in
+   * place of the button's label. A control the package disables itself (Explode while its pieces
+   * warm) looks the same. After the rules above, which it has to beat.
+   */
+  .viewer-toolbar-gated {
+    @apply relative flex;
+  }
+
+  .viewer-toolbar-gated .viewer-toolbar-button,
+  .viewer-toolbar-button:disabled {
+    @apply cursor-not-allowed opacity-40 hover:bg-transparent hover:text-gray-300 dark:hover:bg-transparent dark:hover:text-zinc-400;
+  }
+}
+
+/*
+ * The measure tool's hooks (`@toolpath/viewer` 3), which it places but leaves unstyled; see the
+ * viewer README's measure section. A label's own look is `labelClassName` in `viewer-canvas.tsx`.
+ *
+ * - A label takes the pointer only where the stylesheet says so, and a click on one copies its
+ *   number: `data-copied` marks it for a moment.
+ * - Each measurement's colour arrives as `--measure-color` on its labels, drawn as a thick left
+ *   edge so the readout matches the lines it labels. The legs of a distance carry none and take
+ *   the quiet border.
+ * - The caption by the pointer says what a click there picks, in the same chip as the labels.
+ */
+@layer components {
+  .toolpath-measure-label {
+    @apply pointer-events-auto cursor-copy whitespace-nowrap border border-l-4;
+    border-color: var(--measure-color, var(--color-gray-200));
+  }
+
+  .dark .toolpath-measure-label {
+    border-color: var(--measure-color, var(--color-zinc-700));
+  }
+
+  .toolpath-measure-label[data-copied]::after {
+    @apply text-success;
+    content: ' Copied';
+  }
+
+  .toolpath-measure-hint {
+    @apply rounded bg-white/90 px-1.5 py-0.5 text-xs font-medium text-gray-600 shadow-sm dark:bg-zinc-900/90 dark:text-zinc-100;
+  }
+}

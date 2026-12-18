@@ -1,0 +1,14 @@
+# What the image build never needs: installs, build output, local settings and stored files.
+**/node_modules
+dist
+coverage
+.storage
+.turbo
+**/*.tsbuildinfo
+**/*.log
+.env
+.env.*
+!.env.example
+.git
+# The documentation site, built on its own (`pnpm docs:build`).
+docs

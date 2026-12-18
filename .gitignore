@@ -1,0 +1,17 @@
+node_modules/
+*.DS_Store
+
+# Never commit environment files. Keep documented templates trackable.
+**/*.env*
+!**/.env.example
+
+dist/
+dist-manifold-test/
+.manifold-fixtures/
+
+# Local object store, when STORAGE_DRIVER=fs (the development default).
+.storage/
+
+# The documentation site's build and cache (`pnpm docs:build`).
+docs/.vitepress/dist/
+docs/.vitepress/cache/

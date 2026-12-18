@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { isCadFile } from './cad-files'
 
 describe('isCadFile', () => {
-  /** The Engine's `SOURCE_EXTENSIONS` (apps/engine-api/src/lib/source-upload.ts). */
+  /** The file extensions the Engine accepts for an uploaded CAD source. */
   const engineExtensions = [
     'step',
     'stp',

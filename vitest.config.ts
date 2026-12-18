@@ -30,7 +30,6 @@ export default defineConfig({
         resolve: { dedupe },
         test: {
           name: 'unit',
-          // Full-suite coverage benchmarks: docs/test-performance.md.
           pool: 'threads',
           environment: 'node',
           env: TEST_ENV,

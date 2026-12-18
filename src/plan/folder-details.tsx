@@ -223,8 +223,8 @@ const OrientationRow: FC<{
   /** Reverse the direction; absent where nothing can be changed. */
   onFlip?: (() => void) | undefined
   /**
-   * Flip shown: not on a 3+2 setup's card, whose machine Z is flipped only while picked
-   * (Paul, "flip only when I am selecting the face").
+   * Flip shown: not on a 3+2 setup's card, whose machine Z is flipped only while its face is
+   * being picked.
    */
   flips?: boolean
   /** Pick the direction again on the part; absent where nothing can be changed. */

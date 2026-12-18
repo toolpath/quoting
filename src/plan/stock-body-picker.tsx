@@ -5,10 +5,10 @@ import type { AssemblyBody, PartSummary } from '../api'
 import { Note } from '../common/note'
 
 /*
-  A part of a split assembly cut from another body of its file (`docs/specs/assemblies.md`, Plan
-  page): its stock's From body mode, in Plan Part only, held in its draft and sent with the plan's
-  next Apply. The body chosen is stock only, so it comes off its shape's count — the picker says
-  whose — and is stock for one part at most: one another part is cut from can't be chosen.
+  A part of a split assembly cut from another body of its file: its stock's From body mode, in Plan
+  Part only, held in its draft and sent with the plan's next Apply. The body chosen is stock only,
+  so it comes off its shape's count — the picker says whose — and is stock for one part at most: one
+  another part is cut from can't be chosen.
 */
 
 /** One choice of the picker: a body of the file. */

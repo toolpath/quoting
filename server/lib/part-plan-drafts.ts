@@ -782,11 +782,11 @@ export const savePlanDraft = async (
 export type AssemblyApplyPart = PlanApplyInput & { partId: string }
 
 /**
- * Apply every part of an assembly with edits held (`docs/specs/assemblies.md`, Plan page): one
- * transaction under the revision hold, the assembly moved once, all or nothing, a sent quote asked
- * about once. Refused, the assembly stays in Plan Part and the refusal names its part. Applied but
- * kept from moving on by another part's state, it stays in Plan Part too, that part `blocked`. Each part
- * must be the assembly's, once.
+ * Apply every part of an assembly with edits held, from its Plan page: one transaction under the
+ * revision hold, the assembly moved once, all or nothing, a sent quote asked about once. Refused,
+ * the assembly stays in Plan Part and the refusal names its part. Applied but kept from moving on
+ * by another part's state, it stays in Plan Part too, that part `blocked`. Each part must be the
+ * assembly's, once.
  */
 export const applyAssembly = async (
   workspaceId: string,

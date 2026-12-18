@@ -12,8 +12,8 @@ import { plural, type AxisPick } from './region-session'
 /*
   Add frames on a 3+2 setup's card: frames staged in a list, as Adopt stages features, and
   added on Confirm in one undo step. A click on a face stages a frame facing it: frames only, its
-  features added in the frame (Paul: "a clear line"). A reachable 3 axis setup quick-added is moved
-  in (`joinSetup`): its features into frames, the setup taken out.
+  features added in the frame. A reachable 3 axis setup quick-added is moved in (`joinSetup`): its
+  features into frames, the setup taken out.
 */
 
 /** A frame staged on a 3+2 setup's card: a face's way, or a setup to move in. */

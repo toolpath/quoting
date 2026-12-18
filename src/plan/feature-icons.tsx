@@ -2,8 +2,7 @@ import type { FC, ReactNode } from 'react'
 
 /*
   A drawing of each feature type, beside its name in the plan, in place of one cube for all of
-  them. From the DFM app in toolpath-template (`apps/dfm/app/components/feature-icons.tsx`), so the
-  two read a feature the same way.
+  them. The same drawings as Toolpath's DFM app, so the two read a feature the same way.
 
   Silhouettes rather than pictures — a bore is a circle, a wall stands up, a face lies flat, a
   T-slot is a T — so they survive being fourteen pixels wide in a long list. Drawn in

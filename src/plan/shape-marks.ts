@@ -4,10 +4,10 @@ import { withUnsendRetry } from '../common/with-confirm-retry'
 import { bodyCopies } from '../viewer/assembly-items'
 
 /*
-  Marking an assembly's shapes on its Plan page (`docs/specs/assemblies.md`, Lifecycle): a shape is
-  a body until the shop marks it a part, and a part marked can be unmarked again, undoably. Each is
-  written at once (`markShape`, `unmarkShape`, `markAllShapes`), the unsend question asked first on
-  a sent quote, then the bodies and the quote read again for the parts and counts it moves.
+  Marking an assembly's shapes on its Plan page: a shape is a body until the shop marks it a part,
+  and a part marked can be unmarked again, undoably. Each is written at once (`markShape`,
+  `unmarkShape`, `markAllShapes`), the unsend question asked first on a sent quote, then the bodies
+  and the quote read again for the parts and counts it moves.
 */
 
 /** A shape of the file not quoted, as its row in the assembly's tree shows it. */

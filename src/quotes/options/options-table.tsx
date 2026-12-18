@@ -126,7 +126,7 @@ const useEscape = (active: boolean, onEscape: () => void) => {
 /**
  * Every part's options under one header (Parts · Qty · Delivery · Price ea. · Total). A part folds
  * to one bar; open, it is a plain table while priced only at Unspecified lead time, a matrix
- * otherwise. See docs/specs/quote-options.md § The quote page.
+ * otherwise.
  */
 export const OptionsTable: FC<{
   assemblies: Array<OptionsAssembly>

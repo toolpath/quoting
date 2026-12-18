@@ -48,7 +48,7 @@ describe('validateTemplateConfig', () => {
     expect(
       validateTemplateConfig({
         ...DEFAULT_TEMPLATE_CONFIG,
-        footer: '**Thanks** [us](mailto:a@b.co)',
+        footer: '**Thanks** [us](mailto:a@b.example)',
       }),
     ).not.toBeNull()
     for (const bad of ['[x](javascript:alert(1))', '[x]{pink}', ':::center\nHi']) {

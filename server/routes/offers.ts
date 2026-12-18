@@ -67,9 +67,8 @@ const offerRefusal = (c: Context, refusal: OfferRefusal): Response => {
 }
 
 /**
- * A part's options (`docs/specs/quote-options.md`): its quantities, deliveries and the pairs it
- * offers, saved whole. Allowed at any stage on an open revision; keeps the approval and never
- * unsends.
+ * A part's options (`src/quotes/offer.ts`): its quantities, deliveries and the pairs it offers,
+ * saved whole. Allowed at any stage on an open revision; keeps the approval and never unsends.
  */
 export const registerOffers = (app: Hono): void => {
   /**

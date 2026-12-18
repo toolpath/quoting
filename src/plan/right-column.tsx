@@ -49,7 +49,7 @@ import {
 } from './region-session'
 
 /*
-  Plan Part's right column, one box at a time (spec D-28): the prompt, the
+  Plan Part's right column, one box at a time (D-28): the prompt, the
   feature box, the part's details, a folder card, a tray box, a Z axis being picked. Each box that stages ends with one
   footer, Discard and Confirm named for its action (D-32). What it means is `region-session.ts`.
 */
@@ -257,7 +257,7 @@ export const PromptBox: FC = () => (
   </section>
 )
 
-/** The feature box (spec "Right column"): its actions act at once (D-19). */
+/** The feature box: its actions act at once (D-19). */
 export interface FeatureBoxView {
   back: string | null
   title: string
@@ -565,7 +565,7 @@ export const GroupEditBox: FC<{
 /** An overlap On overlap lists, with the colour of the folder it comes from. */
 type ColoredOverlap = OverlapLine & { color: string }
 
-/** What the folder card's staging box shows (spec "Right column"). */
+/** What the folder card's staging box shows. */
 export type FolderStaging =
   /** A hole group of the setup's, edited from its pencil (D-21). */
   | ({ kind: 'group' } & GroupChipsView)
@@ -766,7 +766,7 @@ const SHOWN_ROW = 'bg-gray-100 dark:bg-zinc-800'
 
 /**
  * ↑ / ↓ on a row shown on the part: the one before or after it in the same list shown instead, as
- * a click on it would (Paul, "keyboard arrows should work when previewing").
+ * a click on it would, so the keyboard arrows work while previewing.
  */
 const stepShown = (event: KeyboardEvent<HTMLButtonElement>) => {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
@@ -1323,7 +1323,7 @@ export const TrayBox: FC<{
 }
 
 /**
- * A Z axis being picked (spec "Picking a Z axis"), laid out as the folder card it becomes: the
+ * A Z axis being picked, laid out as the folder card it becomes: the
  * folder's name and its Setup Z — or, for a tilt, its tool orientation — filled from a
  * face clicked on the part, with Flip. Under it, what's wrong with the pick (D-48, D-52).
  */

@@ -188,9 +188,11 @@ describe('links', () => {
 
   it('adds typed text at the caret, or the address when the text is empty', () => {
     expect(linkDraftAt(at('Mail us|'))).toMatchObject({ text: '' })
-    expect(shown(saveLink(at('Mail |'), 'us', 'mailto:a@b.co'))).toBe('Mail [us](mailto:a@b.co)|')
-    expect(shown(saveLink(at('Mail |'), ' ', 'mailto:a@b.co'))).toBe(
-      'Mail [mailto:a@b.co](mailto:a@b.co)|',
+    expect(shown(saveLink(at('Mail |'), 'us', 'mailto:a@b.example'))).toBe(
+      'Mail [us](mailto:a@b.example)|',
+    )
+    expect(shown(saveLink(at('Mail |'), ' ', 'mailto:a@b.example'))).toBe(
+      'Mail [mailto:a@b.example](mailto:a@b.example)|',
     )
     expect(shown(saveLink(at('|'), 'Site', 'https://a.co'))).toBe('[Site](https://a.co)|')
   })

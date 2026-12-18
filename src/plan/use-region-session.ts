@@ -232,7 +232,7 @@ export const useRegionSession = ({
   /**
    * The leave rule (D-34): with something staged, what the caller is about to do waits — the
    * staging box takes the attention colour for a moment and says Confirm or Discard first. True
-   * where it held, so the caller stops. The spec's Rules list what the page asks it for.
+   * where it held, so the caller stops.
    */
   const hold = (): boolean => {
     if (!isStaged(staged)) {
@@ -383,7 +383,7 @@ export const useRegionSession = ({
   }
 
   /**
-   * A click on the part while a Z axis is picked (spec "Picking a Z axis"): the face's own axis
+   * A click on the part while a Z axis is picked: the face's own axis
    * replaces any pick; a face with none leaves the pick and says what to click.
    */
   const pickAxis = (region: number, faceAxis: FaceAxis | null) => {

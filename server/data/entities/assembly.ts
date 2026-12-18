@@ -19,10 +19,10 @@ import type { Part } from './part'
 import { QuoteRevision } from './quote-revision'
 
 /**
- * One uploaded file on a revision, and the parts made of its distinct shapes
- * (`docs/specs/assemblies.md`). The stage, the approval, the quantity and No quote are the
- * assembly's: its parts move, are approved and are quoted together, read by `@toolpath/quoting`'s
- * assembly rules. A part uploaded before files is an assembly of one, with the part's id.
+ * One uploaded file on a revision, and the parts made of its distinct shapes. The stage, the
+ * approval, the quantity and No quote are the assembly's: its parts move, are approved and are
+ * quoted together, read by `@toolpath/quoting`'s assembly rules. A part uploaded before files is an
+ * assembly of one, with the part's id.
  */
 @Entity({ name: 'assemblies' })
 @Index('IDX_assemblies_revision_file', ['revisionId', 'engineFileId'], {

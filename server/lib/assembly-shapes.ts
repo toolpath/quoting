@@ -14,11 +14,11 @@ import { bodyShapes, shapesOf, type FileShape } from './part-files'
 import { failure, log } from '../log'
 
 /*
-  An assembly's shapes (`docs/specs/assemblies.md`, Shapes): each distinct shape of its file, stored
-  with its bodies as Toolpath read them when its parts are made, so they are served from here
-  rather than read from Toolpath again. Where they are not all stored â shapes backfilled from
-  their parts, with no bodies, or none for a shape whose part was gone â the file is read from
-  Toolpath as before, and its shapes stored then (`fillShapes`).
+  An assembly's shapes: each distinct shape of its file, stored with its bodies as Toolpath read
+  them when its parts are made, so they are served from here rather than read from Toolpath again.
+  Where they are not all stored â shapes backfilled from their parts, with no bodies, or none for
+  a shape whose part was gone â the file is read from Toolpath as before, and its shapes stored
+  then (`fillShapes`).
 
   Both writers upsert by assembly and shape index. TypeORM's upsert overwrites, on a conflict, every
   column any row of the batch gives, and writes what a row leaves out as null: so each writer gives

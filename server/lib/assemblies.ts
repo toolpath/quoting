@@ -36,7 +36,7 @@ import {
 /*
   An assembly's own facts and writes, as the server keeps them: its stage, approval, quantity and
   No quote, read for its parts' standings and changed under its revision's hold. The rules are
-  `@toolpath/quoting`'s assembly-state (`docs/specs/assemblies.md`).
+  `@toolpath/quoting`'s assembly-state.
 */
 
 /** Each part of the assembly as its rules read it, in its order on the revision. */

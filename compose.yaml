@@ -3,7 +3,7 @@
 #   cp .env.example .env    # then set TOOLPATH_API_KEY and ARTIFACT_URL_SECRET
 #   docker compose up --build
 #
-# and open http://localhost:3000. README.md ("Run with Docker Compose") says the rest.
+# and open http://localhost:3000. docs/getting-started.md ("Run with Docker Compose") says the rest.
 #
 # As it stands NOBODY SIGNS IN: whoever reaches the app uses it, and spends on your Toolpath key.
 # So the app is published on this machine only (127.0.0.1). Before you put it on a network, set

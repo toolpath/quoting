@@ -52,7 +52,7 @@ export class Part extends BaseEntity {
 
   /**
    * The uploaded file the part is one shape of, whose stage, approval, quantity and No quote are
-   * the part's too (`docs/specs/assemblies.md`).
+   * the part's too.
    */
   @Index('IDX_parts_assembly')
   @Column({ type: 'uuid' })
@@ -221,7 +221,7 @@ export class Part extends BaseEntity {
   /**
    * Not marked a part by the shop: a body of its file, counted 0 (`countPerAssembly`) and so not
    * priced, ordered or sent to Toolpath until it is marked again. Only the upload's row of a file
-   * whose shape 0 is not marked, or a part unmarked, is (`docs/specs/assemblies.md`, Lifecycle):
+   * whose shape 0 is not marked, or a part unmarked, is (`server/lib/shape-marks.ts`):
    * another shape not marked has no part. Its inputs and plan are kept for when it is marked.
    */
   @Column({ type: 'boolean', default: false })
@@ -263,7 +263,7 @@ export class Part extends BaseEntity {
    * a fallback (`rowColorsOf`), and copied with the part: no longer written by this release, while
    * pods of an earlier one still write it during a rolling deploy. Awaits removal by the migration
    * that contracts the old columns, with `part_plan_drafts.setups` and `additionalDirections`
-   * (`docs/design-patterns.md`, expand-then-contract).
+   * (expand, then contract).
    */
   @Column({ type: 'jsonb', default: () => "'[]'" })
   directionColors!: Array<DirectionColor>

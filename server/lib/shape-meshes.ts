@@ -24,11 +24,11 @@ import { sizeWanted, type SizedPart } from './stock-body-size'
 import { failure, log } from '../log'
 
 /*
-  Each shape's free display mesh (`docs/specs/assemblies.md`, Shapes): asked of its Toolpath part as
-  the file's parts are made (`requestShapeMeshes`, unmetered), then followed — only while a quote
-  stream watches its revision, as every job is — until it lands (`landShapeMeshes`): measured, its
-  box kept on the shape and given to its part where that has no size yet, or failed with
-  Toolpath's words. A file its inspection did not mesh has none to ask for (`none`).
+  Each shape's free display mesh: asked of its Toolpath part as the file's parts are made
+  (`requestShapeMeshes`, unmetered), then followed — only while a quote stream watches its revision,
+  as every job is — until it lands (`landShapeMeshes`): measured, its box kept on the shape and
+  given to its part where that has no size yet, or failed with Toolpath's words. A file its
+  inspection did not mesh has none to ask for (`none`).
 */
 
 /** How many meshes are asked of Toolpath at once. */

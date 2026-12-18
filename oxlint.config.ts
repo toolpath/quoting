@@ -10,9 +10,10 @@ import { defineConfig } from 'oxlint'
 
   The shared rule `toolpath/no-relative-packages` covers every import that leaves the app by a
   relative path: it resolves the import and refuses it when the file's nearest `package.json` is
-  not the app's own. That takes in another app or package of the repository, a sibling public app,
-  and `scripts/` or `e2e/`, at any depth. A fork has none of the repository around it, so the app
-  takes the packages beside it by name (`@toolpath/ui`), as a fork installs them.
+  not the app's own. That takes in another app or package of a repository the app sits in, and
+  any folder of that repository outside the app, at any depth. A fork has none of the repository
+  around it, so the app takes the packages beside it by name (`@toolpath/ui`), as a fork installs
+  them.
 */
 
 const HOSTED_IMPORT = {

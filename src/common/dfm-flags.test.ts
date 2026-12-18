@@ -1244,7 +1244,7 @@ describe('toolFamilyOf', () => {
     ['Reamer', 'drill'],
     ['BoringDrill', 'drill'],
     ['Counterbore', 'flatEndmill'],
-  ])('D-8: %s drills or not as the spec lists (%s)', (kind, family) => {
+  ])('D-8: %s drills or not as listed (%s)', (kind, family) => {
     expect(toolFamilyOf(kind)).toBe(family)
   })
 })

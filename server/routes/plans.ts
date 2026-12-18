@@ -151,7 +151,7 @@ export const registerPlans = (app: Hono): void => {
   /**
    * Analyze the part from directions Toolpath detected but did not analyze, so a folder can face
    * one: `{ directions }`, each exactly as the report's `discoveredDirections` serves it, or any
-   * unit vector read off the part (spec D-49). 202 while Toolpath analyzes them — the part's
+   * unit vector read off the part (D-49). 202 while Toolpath analyzes them — the part's
    * `directionsPending` says when it is done — or 200 when there was nothing left to analyze.
    * Refused as a plan edit is: 409 while Toolpath has the part (`busy`), and outside Plan
    * (`not_in_plan`).

@@ -12,10 +12,10 @@ afterEach(() => {
 describe('PostmarkMailer', () => {
   it('maps a message to Postmark fields, with the token header and default sender', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse())
-    const mailer = new PostmarkMailer('token-123', 'quotes@shop.com')
+    const mailer = new PostmarkMailer('token-123', 'quotes@shop.example')
 
     await mailer.send({
-      to: 'buyer@acme.com',
+      to: 'buyer@acme.example',
       subject: 'Quote Q-1',
       html: '<p>hi</p>',
       text: 'hi',
@@ -38,8 +38,8 @@ describe('PostmarkMailer', () => {
     const body: unknown = JSON.parse(init?.body as string)
     expect(body).toEqual(
       expect.objectContaining({
-        From: 'quotes@shop.com',
-        To: 'buyer@acme.com',
+        From: 'quotes@shop.example',
+        To: 'buyer@acme.example',
         HtmlBody: '<p>hi</p>',
         MessageStream: 'outbound',
         Attachments: [
@@ -57,14 +57,14 @@ describe('PostmarkMailer', () => {
 
   it('lets a message override the default sender', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse())
-    await new PostmarkMailer('t', 'default@shop.com').send({
-      to: 'x@y.com',
+    await new PostmarkMailer('t', 'default@shop.example').send({
+      to: 'x@y.example',
       subject: 's',
       html: 'h',
-      from: 'override@shop.com',
+      from: 'override@shop.example',
     })
     const body: unknown = JSON.parse(fetchMock.mock.calls[0]![1]?.body as string)
-    expect(body).toHaveProperty('From', 'override@shop.com')
+    expect(body).toHaveProperty('From', 'override@shop.example')
   })
 
   it("raises the provider's message on a rejection", async () => {
@@ -74,14 +74,22 @@ describe('PostmarkMailer', () => {
       }),
     )
     await expect(
-      new PostmarkMailer('t', 'from@shop.com').send({ to: 'x@y.com', subject: 's', html: 'h' }),
+      new PostmarkMailer('t', 'from@shop.example').send({
+        to: 'x@y.example',
+        subject: 's',
+        html: 'h',
+      }),
     ).rejects.toThrow(new EmailError('Invalid sender signature.'))
   })
 
   it('raises a reachable-service error when the request itself fails', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network down'))
     await expect(
-      new PostmarkMailer('t', 'from@shop.com').send({ to: 'x@y.com', subject: 's', html: 'h' }),
+      new PostmarkMailer('t', 'from@shop.example').send({
+        to: 'x@y.example',
+        subject: 's',
+        html: 'h',
+      }),
     ).rejects.toBeInstanceOf(EmailError)
   })
 })

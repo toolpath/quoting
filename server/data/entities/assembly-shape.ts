@@ -24,11 +24,10 @@ export interface MeshBounds {
 }
 
 /**
- * One distinct shape of an assembly's file, as Toolpath read it (`docs/specs/assemblies.md`,
- * Shapes): stored when the file's parts are made, so its bodies are served without reading the
- * file again. A shape is a body of the file until the shop marks it a part
- * ({@link AssemblyShape.partId}; shape 0's part, the upload's row, kept flagged `unmarked` where it
- * is not), and a part deleted leaves its shape behind.
+ * One distinct shape of an assembly's file, as Toolpath read it: stored when the file's parts are
+ * made, so its bodies are served without reading the file again. A shape is a body of the file
+ * until the shop marks it a part ({@link AssemblyShape.partId}; shape 0's part, the upload's row,
+ * kept flagged `unmarked` where it is not), and a part deleted leaves its shape behind.
  */
 @Entity({ name: 'assembly_shapes' })
 @Index('IDX_assembly_shapes_assembly_shape', ['assemblyId', 'shapeIndex'], { unique: true })

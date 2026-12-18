@@ -22,10 +22,10 @@ import { findWorkspaceAssembly, findWorkspacePart } from './workspace-records'
 import { holdRevision } from './revision-holds'
 
 /*
-  Saving a part's options (`docs/specs/quote-options.md`). The offer is one document, replaced
-  whole: the page sends what `normalizeOffer` made and the revision it was edited from, and the
-  server checks and normalizes it again before it stores it. A save is allowed at any stage, keeps
-  the approval, and never unsends: the options are what is offered, not what is estimated.
+  Saving a part's options (`src/quotes/offer.ts`). The offer is one document, replaced whole: the
+  page sends what `normalizeOffer` made and the revision it was edited from, and the server checks
+  and normalizes it again before it stores it. A save is allowed at any stage, keeps the approval,
+  and never unsends: the options are what is offered, not what is estimated.
 */
 
 /** One part's offer as a request sent it, with the stored revision it was edited from. */

@@ -30,11 +30,11 @@ Choosing both also refuses to start.
 
    ```sh
    TOOLPATH_API_KEY=tp_...            # your organization's key
-   APP_URL=https://quotes.myshop.com
+   APP_URL=https://quotes.shop.example
    OIDC_ISSUER=https://accounts.google.com
    OIDC_CLIENT_ID=...
    OIDC_CLIENT_SECRET=...
-   OIDC_ALLOWED_DOMAINS=myshop.com    # or OIDC_ALLOWED_EMAILS=ada@myshop.com,bo@myshop.com
+   OIDC_ALLOWED_DOMAINS=shop.example  # or OIDC_ALLOWED_EMAILS=ada@shop.example,bo@shop.example
    OIDC_PROVIDER_NAME=Google          # optional: the button says "Sign in with Google"
    ```
 
@@ -107,11 +107,11 @@ export default createQuotingServer({
   auth: {
     access: singleWorkspace(process.env.TOOLPATH_API_KEY!),
     signIn: oidcSignIn({
-      appUrl: 'https://quotes.myshop.com',
+      appUrl: 'https://quotes.shop.example',
       issuer: 'https://accounts.google.com',
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-      allowedDomains: ['myshop.com'],
+      allowedDomains: ['shop.example'],
       providerName: 'Google',
     }),
   },

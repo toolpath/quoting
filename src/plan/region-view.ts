@@ -25,7 +25,7 @@ import { regionsWords } from './plan-words'
 export const CUSTOM_TYPE = 'custom'
 
 /**
- * A setup's own feature's name (spec D-25, D-83): the type of the part feature read from its
+ * A setup's own feature's name (D-25, D-83): the type of the part feature read from its
  * direction that is exactly its regions, else that holds most of them, marked custom — "Wall
  * (custom)", "Pocket (custom)" — or "Custom feature" when no reading from that direction holds any of
  * them. Ties go to the first read.
@@ -58,7 +58,7 @@ export const customName = (
 /**
  * The setups' own features' names, by lower-cased key (`customKey`): each its `customName`, and
  * where two in a setup would read the same, each with its regions added — "Profile (custom) ·
- * regions 41–43" (spec D-83).
+ * regions 41–43" (D-83).
  */
 export const customNames = (
   custom: ReadonlyArray<Pick<PartModelFeature, 'tag' | 'regionIdxs' | 'machiningDirection'>>,
@@ -104,7 +104,7 @@ export const tiltTypesOf = (
 
 /**
  * Names by key, each as given, but where two in a group (a frame, a setup) would read the same:
- * those add their regions — "Profile (custom) · regions 41–43" (spec D-83).
+ * those add their regions — "Profile (custom) · regions 41–43" (D-83).
  */
 export const namedApart = (
   named: ReadonlyArray<{

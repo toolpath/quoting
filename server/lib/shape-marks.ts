@@ -17,12 +17,12 @@ import { fillPartSize, inTurns } from './shape-meshes'
 import { recountWithMarks, writeRecount } from './stock-bodies'
 
 /*
-  Marking the shapes of an assembly's file (`docs/specs/assemblies.md`, Lifecycle): a shape is a
-  body until the shop marks it a part, and nothing is billed for it until then. Marking a shape with
-  no part makes its part, with the upload's inputs, and sends it its first run; marking a part the
-  shop unmarked clears its flag (`unmarked`), and it is asked for the run its inputs need. Unmarking
-  flags the part, keeping its inputs and plan, so it can be marked again; it is counted 0. Both in
-  Plan Part only, under the revision's hold, as a count edit is.
+  Marking the shapes of an assembly's file: a shape is a body until the shop marks it a part, and
+  nothing is billed for it until then. Marking a shape with no part makes its part, with the
+  upload's inputs, and sends it its first run; marking a part the shop unmarked clears its flag
+  (`unmarked`), and it is asked for the run its inputs need. Unmarking flags the part, keeping its
+  inputs and plan, so it can be marked again; it is counted 0. Both in Plan Part only, under the
+  revision's hold, as a count edit is.
 */
 
 /** A mark or unmark refused for the shape itself. */

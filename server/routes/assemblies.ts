@@ -21,9 +21,8 @@ const isPartStage = (value: unknown): value is PartStage =>
   PART_STAGES.some((stage) => stage === value)
 
 /**
- * An assembly's own writes (`docs/specs/assemblies.md`): its name, its stage, its approval, how
- * many are quoted and No quote, which its parts share; deleting it; and a part's count in it. Each
- * answers 204, or why not.
+ * An assembly's own writes: its name, its stage, its approval, how many are quoted and No quote,
+ * which its parts share; deleting it; and a part's count in it. Each answers 204, or why not.
  */
 export const registerAssemblies = (app: Hono): void => {
   /**

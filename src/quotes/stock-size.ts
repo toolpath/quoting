@@ -2,12 +2,11 @@ import { isWaiting, partMade } from '@toolpath/quoting'
 import type { PartSummary } from '../api'
 
 /*
-  A part cut from a body of its file has its material priced from the size of its assembly's part
-  of that body's shape (`stockShapePartId`; `docs/specs/assemblies.md`, stock bodies). Until that
-  part is measured, the part cut from it is not priced (`stockSizePending`), and that part —
-  usually counted 0, its body being the stock — is sized by its shape's free display mesh as that
-  lands, or, where the file has none or it failed, measured when a person asks: Try again sends
-  its analysis alone.
+  A part cut from a body of its file has its material priced from the size of its assembly's part of
+  that body's shape (`stockShapePartId`). Until that part is measured, the part cut from it is not
+  priced (`stockSizePending`), and that part — usually counted 0, its body being the stock — is
+  sized by its shape's free display mesh as that lands, or, where the file has none or it failed,
+  measured when a person asks: Try again sends its analysis alone.
 */
 
 /**

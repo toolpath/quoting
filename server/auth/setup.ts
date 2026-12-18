@@ -14,11 +14,11 @@ export type { WorkspaceAccess } from './workspace-access'
  *   auth: {
  *     access: singleWorkspace(process.env.TOOLPATH_API_KEY!),
  *     signIn: oidcSignIn({
- *       appUrl: 'https://quotes.myshop.com',
+ *       appUrl: 'https://quotes.shop.example',
  *       issuer: 'https://accounts.google.com',
  *       clientId: '…',
  *       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
- *       allowedDomains: ['myshop.com'],
+ *       allowedDomains: ['shop.example'],
  *     }),
  *   },
  * })

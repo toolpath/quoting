@@ -9,7 +9,7 @@ import { lineItemTotal, type QuoteLineItem } from '../quote-line-items'
 
 /**
  * Preview as customer: the quote as the customer link shows it, with nothing to click and no Pay
- * area (spec § Throughout). The same picker draws both, so the preview can't drift from the link.
+ * area. The same picker draws both, so the preview can't drift from the link.
  */
 
 /** What a charge with a price but no name prints as. */

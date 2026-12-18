@@ -22,11 +22,11 @@ import { facePath, type FaceGraph } from './face-path'
 import { MADE_APART, refusalText, regionLabel } from './plan-words'
 
 /*
-  Plan Part's region session as plain rules, after the agreed click map
-  and `docs/specs/region-plans.md`. What a click on the part takes in each place (Inspect, Adopt,
-  Create/Edit, Editing, the trays), what it lights, what Adopt stages and what Confirm also does,
-  the footer each staging box ends with, the leave rule's list, Escape's order, and what the
-  feature box offers. No React: the page holds the state, these read it.
+  Plan Part's region session as plain rules, after the agreed click map. What a click on the part
+  takes in each place (Inspect, Adopt, Create/Edit, Editing, the trays), what it lights, what Adopt
+  stages and what Confirm also does, the footer each staging box ends with, the leave rule's list,
+  Escape's order, and what the feature box offers. No React: the page holds the state, these read
+  it.
 */
 
 /** The folder card's Selection Mode (D-2, D-42): one setting for the page. */
@@ -657,7 +657,7 @@ const withoutOpen = (world: SessionWorld, outcome: ClickOutcome): ClickOutcome =
 }
 
 /**
- * What a click (or Shift-click) on `region` does, per the spec's Clicks table (D-9, D-15, D-23,
+ * What a click (or Shift-click) on `region` does (D-9, D-15, D-23,
  * D-31): a click takes one region, a Shift-click a whole feature. Drawing a feature, a click away
  * from the selection also takes the faces between; with `alone` (Alt held), the region alone.
  * Where the open folder's direction can't reach, it takes nothing (D-70, D-72). `along`, the
@@ -1589,7 +1589,7 @@ const ignoreSplit = (
 }
 
 /**
- * A Z axis picked on the part (spec "Picking a Z axis"): the face's own axis as the viewer read it
+ * A Z axis picked on the part: the face's own axis as the viewer read it
  * (a flat face's outward normal or a round face's axis from the end facing the camera), where it
  * came from, and whether Flip reversed it.
  */

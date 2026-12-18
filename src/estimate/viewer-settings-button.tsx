@@ -38,11 +38,11 @@ const sameValue = <T extends string>(a: Option<T> | null, b: Option<T> | null): 
   a?.value === b?.value
 
 /**
- * The gear on the viewer's toolbar: the CAD Viewer's two rows for how the part answers the mouse
- * (`apps/cad-viewer/src/viewer/viewer-settings-button.tsx`), with its labels and choices. Its other
- * rows have homes of their own here — units in the in/mm switch, the theme in the top bar — and
- * this bar has no layouts or tips to set. Drawn as the bar's own buttons are, light or dark with the
- * page, where the CAD Viewer's sits in a dock that is always dark.
+ * The gear on the viewer's toolbar: the CAD Viewer's two rows for how the part answers the mouse,
+ * with its labels and choices. Its other rows have homes of their own here — units in the in/mm
+ * switch, the theme in the top bar — and this bar has no layouts or tips to set. Drawn as the bar's
+ * own buttons are, light or dark with the page, where the CAD Viewer's sits in a dock that is
+ * always dark.
  */
 export const ViewerSettingsButton: FC<Props> = ({ prefs, onChange }): ReactElement => {
   const control = CONTROL_OPTIONS.find((option) => option.value === prefs.controls) ?? null

@@ -29,12 +29,12 @@ import { sizeNeeded } from './stock-body-size'
 import { failure, log } from '../log'
 
 /*
-  A part cut from another body of its file (`docs/specs/assemblies.md`, Plan page): the body is the
-  part's stock (`BodyStock`, in place of a policy), held in Plan Part and saved by Apply as every
-  stock is, and what is planned from is `effectiveStock`. The body chosen is stock only — a copy
-  of it for each piece of the part comes off its shape's default count (`stockBodiesTaken`), so
-  choosing or clearing one, or counting a part cut from one, is a count edit for the parts whose
-  count it moves. A body is stock for one part at most:
+  A part cut from another body of its file, chosen on its Plan page: the body is the part's stock
+  (`BodyStock`, in place of a policy), held in Plan Part and saved by Apply as every stock is, and
+  what is planned from is `effectiveStock`. The body chosen is stock only — a copy of it for each
+  piece of the part comes off its shape's default count (`stockBodiesTaken`), so choosing or
+  clearing one, or counting a part cut from one, is a count edit for the parts whose count it moves.
+  A body is stock for one part at most:
   each part's plan roughs away the whole body, and each is priced the whole of it.
 */
 

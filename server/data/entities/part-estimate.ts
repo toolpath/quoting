@@ -74,9 +74,9 @@ export class PartEstimate extends BaseEntity {
   dfm!: PartDfm | null
 
   /**
-   * The part's options: its quantities, deliveries and the pairs it offers
-   * (`docs/specs/quote-options.md`). Null until first saved: the part then reads its starting
-   * offer, computed from its profile and pieces, so no read ever writes one.
+   * The part's options: its quantities, deliveries and the pairs it offers (`src/quotes/offer.ts`).
+   * Null until first saved: the part then reads its starting offer, computed from its profile and
+   * pieces, so no read ever writes one.
    */
   @Column({ type: 'jsonb', nullable: true })
   offer!: PartOffer | null

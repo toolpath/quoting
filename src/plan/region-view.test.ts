@@ -5,7 +5,7 @@ import { customName, customNames, customRefs, customView, tiltTypesOf } from './
 import { threeAxisSetup } from './draft-test-support'
 
 /*
-  Region plans: what a folder's own feature is called (spec D-25, D-83).
+  Region plans: what a folder's own feature is called (D-25, D-83).
 */
 
 const UP = { x: 0, y: 0, z: 1 }

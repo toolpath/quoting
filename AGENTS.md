@@ -2,7 +2,7 @@
 
 `@toolpath/quoting-app`, Toolpath's open-source quoting app. Toolpath develops it in a private
 repository beside the `@toolpath` packages. Each release is published to the public repository
-`toolpath/quoting` as one commit tagged `v<version>`; that repository takes no pull requests.
+`toolpath/quoting` as one commit tagged `v<version>`; this repository takes no pull requests.
 
 ## Domain model
 
@@ -36,8 +36,8 @@ are not lengths.
   `moveForAssembly` in `@toolpath/quoting` governs moves over its parts made (`moveFor` for each
   part), and `assemblyStateOf` names its worst part. Stage is a person's workflow choice;
   `artifactStateOf` separately describes missing, pending, failed or available results. Landing a
-  calculation must not advance the stage or silently approve an estimate. The rules are
-  `model/assembly-state.ts` and its tests.
+  calculation must not advance the stage or silently approve an estimate. These rules are
+  `@toolpath/quoting`'s.
 - A part's count per assembly is edited on its assembly's Estimate page only (`setPartCount`). A
   part counted 0 is not made: not priced, ordered or on the documents, and sent no run, except
   one whose size a part made is priced from (below). The last part made can't be counted 0
@@ -68,12 +68,11 @@ are not lengths.
   has run out is charged as any new read and plan is. It happens once: a plan sent after such a
   read that is refused so again waits for Try again, so nothing loops. Any other failed run of
   unchanged inputs needs an explicit retry.
-- Deploys are rolling: pods of two releases share the database. `PlanHierarchyRollout`'s triggers
-  keep a pod of the release before `part_plan_drafts.plan` from landing or sending a run of a plan
-  it can't read: they refuse its pipeline move as a lost compare-and-set. `parts.pipelineMoves`
-  tells the releases apart, so every pipeline move goes through `movePipeline`, which counts it,
-  and every part inserted states `pipelineMoves: 1`. The triggers go with the contract migration
-  that drops `setups`.
+- During a rolling deploy, servers of two releases share the database. `PlanHierarchyRollout`'s
+  triggers keep a server of the release before `part_plan_drafts.plan` from landing or sending a
+  run of a plan it can't read: they refuse its pipeline move as a lost compare-and-set.
+  `parts.pipelineMoves` tells the releases apart, so every pipeline move goes through
+  `movePipeline`, which counts it, and every part inserted states `pipelineMoves: 1`.
 - Replanning replaces plan-derived baseline lines, not user costs, added lines or patches.
   `withoutPlan` means an estimate priced without a plan; it must not masquerade as calculated times.
   Changed times, a part added or deleted, and moving out of Quote take the assembly's approval
@@ -81,12 +80,13 @@ are not lengths.
 - Quote status is derived by `quoteStatus` in `@toolpath/quoting`: new, estimated, sent, won or
   lost. Do not introduce an independently stored status. Check approval, revision stamps and order
   state there.
-- `@toolpath/quoting` (`public-packages/quoting`) is the quote lifecycle as plain rules over
+- `@toolpath/quoting` is the quote lifecycle as plain rules over
   plain data — part state, stage and moves, artifact state, quote status, `documentParts`, revision
   state, expiry and the payment page's status — read by browser and server alike. Its README draws
-  the flow. Change a rule there, in the same change as this app and with its Changeset; do not
-  copy rules into this app. Database code reads the facts under its locks and asks these rules.
-- Plan mode is `@toolpath/plan` (`public-packages/plan`): the constraints, every edit to them
+  the flow. Do not copy its rules into this app, or work around one here: a rule that is wrong
+  is an issue for that package. Database code reads the facts under its locks and asks these
+  rules.
+- Plan mode is `@toolpath/plan`: the constraints, every edit to them
   as one closed list (`DraftAction`, carried out by `applyDraftAction`), the session that holds
   them until Apply (`nextSession`: Undo, Redo, Discard), coverage, face kinds, checks and
   `statementOf`. It speaks the Engine's words (group, assign, done) and gives kinds, not text.
@@ -162,7 +162,7 @@ are not lengths.
   `{{items}}` and `{{quotePricing}}` draw that one table; `{{priceBreaks}}`,
   `{{pricingSummary}}` and `{{costBreakdown}}` in a stored template draw nothing. Templates accept the controlled token
   language, never arbitrary stored HTML, scripts or JSX. Keep the template module's public entry
-  points (`model.ts`, `editor.ts`, `server.ts`).
+  points (`src/quote-templates/model.ts`, `editor.ts`, `server.ts`).
 - A won revision has a packing slip (`server/lib/packing-slip.ts`, Export → Packing slip): the
   options its customer chose, never a price, a page for each shipment (the lines ordered at one
   number of business days, `packingSlipShipments`) or every item together, as the shop picks on
@@ -200,6 +200,9 @@ parts in as `createQuotingServer` options and `startQuotingApp` slots. This app 
 from it (`oxlint.config.ts`) and never asks whether it is hosted. A deployment of your own plugs in
 the same way: through those options and slots, not by editing the app's core.
 
+Ids such as `D-34` and `C-4` in comments name decisions in Toolpath's design notes, which are not
+published; the comment beside them states the rule.
+
 ### Toolpath boundary
 
 - Browser code calls this app's `/api/*` through `src/api.ts`; runtime `@toolpath/api` imports stay
@@ -226,10 +229,10 @@ the same way: through those options and slots, not by editing the app's core.
   method counts only same-origin. A bearer key there must belong to the configured key's
   organization (else 403). Preserve these distinctions.
 - Before changing API shapes, identify the target using non-secret config and installed SDK
-  metadata, then check that server's `/v1/openapi.json`. The local default is port 4000. The SDK
-  is the installed `@toolpath/api`, generated from the Engine API's contract, which can be ahead of
-  the API a deployment calls. Staging compatibility does not establish production
-  availability. Check product grants, read/write access and experimental fields too.
+  metadata, then check that server's `/v1/openapi.json` (`TOOLPATH_API_URL`, by default
+  `https://api.toolpath.com`). The SDK is the installed `@toolpath/api`, generated from the Engine
+  API's contract, which can be ahead of the API a deployment calls. Check product grants,
+  read/write access and experimental fields too.
 - All Engine operations go through the SDK; direct fetches are for presigned artifacts. Preserve
   the deliberate SDK `getPartFeaturesRaw` datasheet adapter; do not generalize it into bypassing
   SDK validation or hand-written API requests. Fix other mismatches through compatible SDKs.
@@ -278,7 +281,7 @@ the same way: through those options and slots, not by editing the app's core.
   (`setupGroupsOf`). Save refuses only features it puts beyond a setup's tilt
   (`beyond_tilt`, `newlyOutOfReach`); the send refuses any (`outOfReach`), and that refusal, like
   a machine no longer running 3+2, is retryable. A 3+2 machine with no tilt stated tilts 90°
-  (`machineTilt` in `@toolpath/quoting/inputs`, `public-packages/quoting/src/inputs/machine-tilt.ts`).
+  (`machineTilt` in `@toolpath/quoting/inputs`).
   Old drafts with indexed setups are upgraded with their workspace's machine tilts
   (`upgradeTiltsFor`). A 3+2 setup is one hold, however many tilts. The tilt is profile content:
   not in the fingerprint.
@@ -290,8 +293,8 @@ the same way: through those options and slots, not by editing the app's core.
   held. Colours picked for rows (`parts.rowColors`, keyed by setup id or frame id;
   `PUT /api/parts/:id/row-color`) are part-owned presentation preferences: save immediately, copy
   across revisions, respect revision locks, and exclude from planning fingerprints, Apply and
-  Undo/Redo. `parts.directionColors`, an earlier release's picks, is read only, as a fallback,
-  until the contract migration drops it. Opening a
+  Undo/Redo. `parts.directionColors`, an earlier release's picks, is read only, as a fallback.
+  Opening a
   setup turns the part to the way it is held, in both stages, without resetting the camera; opening
   a frame (a 3+2 setup's direction, stored with its features of it, or empty until it gets one) keeps its setup's
   orientation and only marks the frame's tool direction. `@toolpath/plan` gives each
@@ -389,46 +392,47 @@ this folder:
 | Build                       | `pnpm build`                                               |
 | Lint                        | `pnpm lint`                                                |
 | Focused tests               | `pnpm exec vitest run <path>`                              |
+| Postgres tests              | `pnpm test:integration` (Postgres at `localhost:5434`)     |
 | Run the app                 | `pnpm dev:host` (Vite and Hono on the host) / `pnpm start` |
 | Migrations                  | `pnpm migrate`                                             |
 
-Lint is the shared, type-aware rule set of the public packages (`@toolpath/dev-config`, with React)
-plus the ban on importing a hosted layer. `tsconfig.json` copies the strict settings of
+Lint is `@toolpath/dev-config`'s shared, type-aware rule set (with React) plus the ban on
+importing a hosted layer. `tsconfig.json` copies the strict settings of
 dev-config's base config that those rules assume (`noUncheckedIndexedAccess`,
 `exactOptionalPropertyTypes` and others): it cannot extend it, because tsx reads it at runtime
 where dev-only packages are not installed. Fix a finding rather than silence it; a disable comment
 is for a real false positive and says why (`// oxlint-disable-next-line <rule> -- <reason>`).
 
-The app reads `.env` in this folder ([README](README.md#run-locally)). Tests do not provide live
-Engine, Postgres or WebGL verification.
+The app reads `.env` in this folder ([Getting started](docs/getting-started.md#run-locally)).
+`pnpm test` mocks the Engine and Postgres; `pnpm test:integration` uses a real Postgres. No test
+calls a live Engine or checks WebGL.
 
 Running your own copy is part of the app: [Dockerfile](Dockerfile), [compose.yaml](compose.yaml)
 and [.env.example](.env.example) are what a person who forks it uses
-([README](README.md#run-with-docker-compose)). Keep them working with a change to settings,
-entries, `files` in `package.json` or the build: `docker compose up --build` here, with a `.env`
-that sets `TOOLPATH_API_KEY` and `ARTIFACT_URL_SECRET`. `files` leaves out `dist/`: the image copies
-the built browser app from its build stage. A setting with no safe value has no
-default (`TOOLPATH_API_KEY`, `ARTIFACT_URL_SECRET`), and the server refuses to start without it.
-The app names nothing private, in code, comments or documents: no private package, no column of a
-hosted table, no private registry or repository. There is no browser end-to-end test command.
+([Getting started](docs/getting-started.md#run-with-docker-compose)). Keep them working with a
+change to settings, entries or the build: `docker compose up --build` here, with a `.env` that sets
+`TOOLPATH_API_KEY` and `ARTIFACT_URL_SECRET`. A setting with no safe value has no default
+(`TOOLPATH_API_KEY`; `ARTIFACT_URL_SECRET` with files on disk), and the server refuses to start
+without it. The app names nothing private, in code, comments or documents: no private package, no
+column of a hosted table, no private registry or repository.
 
-Run focused relevant checks, then the normal gate for feature/server changes. Tests use Node and
-jsdom; there is no end-to-end command. Do not claim live API, DB, browser or hardware verification
-from mocks. Run migrations only when needed. Flag unrelated defects to the user instead of hiding
-new workarounds in documentation or expanding the task.
+Run focused relevant checks, then `pnpm check-types`, `pnpm lint` and `pnpm test` (and
+`pnpm test:integration` for database changes). Tests use Node and jsdom; there is no browser
+end-to-end command. Do not claim live API, DB, browser or hardware verification from mocks. Run
+migrations only when needed. Flag unrelated defects to the user instead of hiding new workarounds
+in documentation or expanding the task.
 
-Preserve unrelated work and make scoped changes. Stage explicit paths. Commit/push only when
-requested, including an authorized PR workflow; never add AI attribution, bypass hooks, force-push
-or discard work without authorization.
+Preserve unrelated work and make scoped changes. Stage explicit paths. Commit or push only when
+asked; never bypass hooks, force-push or discard work without authorization.
 
 ## Documentation and sources
 
-- [README](README.md): what the app is and how to run it. `docs/` is the documentation site
+- [README](README.md): what the app is, with a link to the documentation site. `docs/` is the site
   (VitePress, `pnpm docs:dev`, https://toolpath.github.io/quoting/): a page for each screen and
   each Settings page, troubleshooting, the hosted app, and running your own copy
   ([configuration](docs/configuration.md), [deployment](docs/deployment.md),
-  [development](docs/development.md), with the source map). The README's run sections have a
-  copy on the site (`docs/getting-started.md`): change them together.
+  [development](docs/development.md), with the source map). How to run it is in
+  [Getting started](docs/getting-started.md).
 - State/transactions: `@toolpath/quoting` and `@toolpath/plan` (and their READMEs),
   `server/lib/assemblies.ts`,
   `server/lib/plan-hash.ts`, `server/lib/part-plan-drafts.ts`, `server/lib/part-pipeline.ts`,
@@ -442,6 +446,6 @@ or discard work without authorization.
   `classifyFaces` in `@toolpath/plan` and `src/estimate/dfm/`.
 - [Developer guides](https://developers.toolpath.com/), [authentication](https://developers.toolpath.com/authentication),
   [SDK installation](https://developers.toolpath.com/sdk-installation): general API integration.
-  Exact wire shapes come from the target contract: [production](https://api.toolpath.com/v1/openapi.json)
-  or [staging](https://api.staging.toolpath.com/v1/openapi.json). Read installed Toolpath package
+  Exact wire shapes come from the target contract, for Toolpath's API
+  [its OpenAPI document](https://api.toolpath.com/v1/openapi.json). Read installed Toolpath package
   READMEs/exports and SDK `toolpath` metadata before assuming another checkout's features exist here.

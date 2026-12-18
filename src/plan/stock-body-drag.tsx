@@ -18,11 +18,11 @@ import { bodyStockAt, takesStockBody } from './stock-body-picker'
 
 /*
   A part's row in a split assembly's tree dragged onto another's, or a body not quoted dragged onto
-  a part: that body held as the part's stock in its draft (`docs/specs/assemblies.md`, Plan page),
-  as the other's stock picker would choose it, until the assembly's Apply. Its own drag, apart from each part's folders and pins: the assembly's tree holds this one
-  (`AssemblyTree`'s `DndContext`), and each part's subtree its own, which takes nothing from it. A
-  part is picked up by its grip alone, so no press in its subtree starts this drag, and none here
-  starts one of its folders'.
+  a part: that body held as the part's stock in its draft, as the other's stock picker would choose
+  it, until the assembly's Apply. Its own drag, apart from each part's folders and pins: the
+  assembly's tree holds this one (`AssemblyTree`'s `DndContext`), and each part's subtree its own,
+  which takes nothing from it. A part is picked up by its grip alone, so no press in its subtree
+  starts this drag, and none here starts one of its folders'.
 */
 
 /**

@@ -6,10 +6,9 @@ import { AssemblyShape, type MeshStatus } from '../data/entities/assembly-shape'
 import { shapeNameOf } from './part-files'
 
 /*
-  What a part cut from another body of its file (`docs/specs/assemblies.md`, stock bodies) is priced
-  from: a box the size of the assembly's part of that body's shape. Read from the parts alone — the
-  shape is kept in the stock as the body is chosen (`BodyStock.shapeIndex`) — so pricing never
-  reads the file.
+  What a part cut from another body of its file is priced from: a box the size of the assembly's
+  part of that body's shape. Read from the parts alone — the shape is kept in the stock as the body
+  is chosen (`BodyStock.shapeIndex`) — so pricing never reads the file.
   A shape with no part (a body never marked) is read from its stored display mesh's box
   (`partlessShapes`) instead. Until that size lands, the part cut from it is not priced: its
   material would be missing.

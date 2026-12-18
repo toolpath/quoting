@@ -55,10 +55,10 @@ const has = (list: ReadonlyArray<PlanDirection>, direction: PlanDirection): bool
   list.some((d) => sameDirection(d, direction))
 
 /**
- * Whether a direction is one Toolpath keeps exactly as sent: `|v·v − 1| < 1e-12`, mirroring
- * `isUnitVector` in packages/contracts/src/engine/directions.ts. `updatePart` takes a length within
- * 1e-4 (`AddedDirectionSchema` in apps/engine-api/src/routes/parts/update-part.ts) but normalizes
- * any it does not keep, which would store a token other than the one held in `directionsAsked`.
+ * Whether a direction is one Toolpath keeps exactly as sent: `|v·v − 1| < 1e-12`, as Toolpath's
+ * API checks a unit vector. The Engine API's part update (`updatePart`) takes a length within 1e-4
+ * but normalizes any it does not keep, which would store a token other than the one held in
+ * `directionsAsked`.
  */
 const isKeptUnit = ({ x, y, z }: PlanDirection): boolean =>
   Math.abs(x * x + y * y + z * z - 1) < 1e-12
@@ -228,7 +228,7 @@ type Refused = { status: number; message: string }
  * (`settleDirections`).
  *
  * A direction is usually one of the report's `discoveredDirections`, exactly as served, but may be
- * any unit vector — one read off a face Toolpath detected no direction for (spec D-49): Toolpath
+ * any unit vector — one read off a face Toolpath detected no direction for (D-49): Toolpath
  * keeps it on the part for good, and refuses one past the part's cap, which is passed on. Every
  * send is a metered analysis, even of a direction Toolpath already has, so one already analyzed is
  * not sent again, and a request with nothing left to send changes nothing.
@@ -253,7 +253,7 @@ export const requestDirections = async (
   if (!report) {
     return 'not_analyzed'
   }
-  // Any unit vector is taken (spec D-49), if Toolpath keeps it as sent (`isKeptUnit`). One within
+  // Any unit vector is taken (D-49), if Toolpath keeps it as sent (`isKeptUnit`). One within
   // 0.1° of a direction the part has, and not exactly one it has, is refused
   // (`matchDirection`, as the page snaps a pick): a near copy would take one of the part's few added
   // directions for nothing.

@@ -1548,7 +1548,7 @@ export const fetchPartReport = (partId: string, signal?: AbortSignal): Promise<u
 /**
  * Have Toolpath analyze the part from directions it has not analyzed, so a folder can face one:
  * usually one the report's `discoveredDirections` serves, exactly as served, but any unit vector
- * read off the part is taken (spec D-49); a near copy of a direction the part has, not it exactly,
+ * read off the part is taken (D-49); a near copy of a direction the part has, not it exactly,
  * is refused (`near_known`). Pending while Toolpath
  * analyzes them — the part's `directionsPending` says when it is done, and its report then has
  * their features — or not, when there was nothing left to analyze.

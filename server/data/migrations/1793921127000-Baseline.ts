@@ -6,7 +6,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm'
 
   It stands in for the 90 migrations the app grew through before it was published, and builds the
   same tables they built. A database those migrations made already has this schema, so it must be
-  told so rather than run this (Toolpath's own does that in `server/hosted/migrate.ts`).
+  told so rather than run this (Toolpath's own deployment does that before it migrates).
 */
 
 const TABLES: Array<string> = [

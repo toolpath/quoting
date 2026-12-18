@@ -30,7 +30,7 @@ import {
 export { pickerTotal, unchosenCount, type PickerSelection } from './options-picker-model'
 
 /**
- * What the customer is offered, and where they choose (spec § How the customer chooses): Part ·
+ * What the customer is offered, and where they choose: Part ·
  * Quantity · Delivery · [Parts] · Total. A line with one option is a plain row, already chosen;
  * one varying in quantity or delivery alone is a radio list; one varying in both is a choice
  * grid. Shared by the customer link and Preview as customer. No price per piece, ever (D-19).

@@ -119,7 +119,7 @@ describe('SetupSettings', () => {
     expect(onFlip).toHaveBeenCalled()
   })
 
-  it('offers no Flip on a 3+2 setup: its machine Z is flipped only while picked (Paul)', () => {
+  it('offers no Flip on a 3+2 setup: its machine Z is flipped only while picked', () => {
     render(
       <SetupSettings
         setup={{ ...SETUP, process: '3+2' }}

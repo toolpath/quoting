@@ -5,7 +5,7 @@ import { renderQuoteEmail } from './quote-email'
 import { acceptanceFooter, CHOICE_INTRO, quoteOutputSegments, type QuoteSection } from './sections'
 
 /*
-  What every customer document says of a quote's options (quote-options spec, E-1 to E-9 but E-8):
+  What every customer document says of a quote's options (E-1 to E-9 but E-8):
   the sections a template resolves to, and the email drawn from them. The PDF draws the same
   sections (`renderers.test.tsx` holds the two to the same words).
 */

@@ -1011,7 +1011,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
   }>(() => ({ setupId: '', frames: [] }))
   /**
    * A setup on Move Setups to Frames shown on the part: its features painted in its colour beside
-   * the open 3+2 setup's, by the 3+2 setup's id (Paul, "show what's in that setup").
+   * the open 3+2 setup's, by the 3+2 setup's id, to show what is in that setup.
    */
   const [shownJoin, setShownJoin] = useState<{ setupId: string; id: string } | null>(null)
   /** A frame on Add frames clicked, had or listed: its line standing out, by its row's key. */
@@ -1535,7 +1535,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
   const arrowOf = useCallback(
     (view: Pick<PlanSetupView, 'setupId' | 'orientations' | 'isFrame'>): number => {
       const setup = rowSetupOf.get(view.setupId)
-      // A frame's own way, not its setup's machine Z (Paul, "its arrow instead").
+      // A frame's own way, not its setup's machine Z: the frame's own arrow instead.
       return setup?.process === '3+2' && !view.isFrame
         ? directionIndex(setup.direction)
         : (view.orientations[0]?.directionIndex ?? -1)
@@ -4279,8 +4279,8 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
           }
           return
         }
-        // Plan Part's clicks are the region session's, per the
-        // spec's Clicks table; a right click is nothing there. Review Plan only selects.
+        // Plan Part's clicks are the region session's; a right click is nothing there. Review Plan
+        // only selects.
         const remove = pick.modifiers.secondary
         if (!inResults) {
           if (remove) {
@@ -4306,7 +4306,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
             return
           }
           // A feature picked over a folder or tray box: a click on the part goes back, and does
-          // what the mode does (spec "Right column", Back).
+          // what the mode does (Back).
           if (sessionAt.kind === 'folder' || sessionAt.kind === 'tray') {
             clearFeature()
           }
@@ -4883,9 +4883,9 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
   )
   /*
     The frame whose row in the tree the pointer is on, and its 3+2 setup: its line stands out while
-    it is, as a 3 axis setup's arrow bounces (Paul). With no reach drawn, its setup's whole reach is
-    drawn for it, no arrow bouncing (Paul, "the frame's line on the dome, not an arrow"). None
-    while picking a Z axis, as no arrow bounces then.
+    it is, as a 3 axis setup's arrow bounces. With no reach drawn, its setup's whole reach is drawn
+    for it, no arrow bouncing: the frame's line on the dome, not an arrow. None while picking a Z
+    axis, as no arrow bounces then.
   */
   const hoveredFrameId =
     !picking && hoveredRow?.kind === (inResults ? 'frame' : 'folder') && 'id' in hoveredRow
@@ -4930,7 +4930,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     return index >= 0 ? index : null
   })()
   /*
-    The Z axis picked (spec "Picking a Z axis"): the part's direction it means (D-49), and the
+    The Z axis picked: the part's direction it means (D-49), and the
     folder already facing it (D-52) — for a tilt, another than the one tilted.
   */
   /**
@@ -5296,7 +5296,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
           ? aimColor
           : inDraft(direction),
       open: turned?.id ?? null,
-      // Drawn with the toolbar's Arrows off too: the hold the frame is picked against (Paul).
+      // Drawn with the toolbar's Arrows off too: the hold the frame is picked against.
       picking: true,
     })
   })()
@@ -5305,7 +5305,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
       return null
     }
     // A setup shown from Move Setups to Frames: its line too, the way its features are cut from,
-    // named as the frame it would become (Paul).
+    // named as the frame it would become.
     const listed: ReadonlyArray<StagedFrame> =
       joinShown !== null &&
       !framesStaged.some((frame) => frame.kind === 'setup' && frame.setupId === joinShown)
@@ -5341,12 +5341,12 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
   })()
   /*
     In Plan Part, the frame of the open 3+2 setup facing the way the selected feature is cut, by
-    direction, so a hole of a group and a feature of the setup's own count as one of the part's does
-    (Paul): drawn alone, as a feature selected shows only its own way. Only for a feature the setup
-    holds: one it doesn't, left to Toolpath, is cut in none of its frames. The last click shows
-    (Paul): a feature selected hides the card, so it is clicked after any Show Frame N there, and
-    wins; back on the card, the frame still shown stands out on the whole reach. Frames staged draw
-    the whole reach (`reachStaged`): nothing is selected while they hold the card.
+    direction, so a hole of a group and a feature of the setup's own count as one of the part's
+    does: drawn alone, as a feature selected shows only its own way. Only for a feature the setup
+    holds: one it doesn't, left to Toolpath, is cut in none of its frames. The last click shows: a
+    feature selected hides the card, so it is clicked after any Show Frame N there, and wins; back
+    on the card, the frame still shown stands out on the whole reach. Frames staged draw the whole
+    reach (`reachStaged`): nothing is selected while they hold the card.
   */
   const selectedWay =
     selectedTag !== null && openAt && page.find.holds(openAt.setup.id, selectedTag)
@@ -5379,7 +5379,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
       : -1
   /*
     A frame pointed at that the reach drawn doesn't show (none drawn, another setup's, or a frame
-    drawn alone and not this one): its setup's whole reach drawn while it is, it standing out (Paul).
+    drawn alone and not this one): its setup's whole reach drawn while it is, it standing out.
   */
   const reachHovered =
     hoveredSetup && hoveredAt < 0
@@ -6825,7 +6825,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
         subtitle={subtitle}
         color={color}
         onClose={toInspect}
-        // A frame's card goes back to its setup's, where frames are added (Paul: "a clear line").
+        // A frame's card goes back to its setup's, where frames are added.
         back={
           frame
             ? {
@@ -6907,7 +6907,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     const known = [...model.candidateDirections, ...(model.tiltDirections ?? [])]
     const way = matchDirection(known, faceAxis.direction).direction
     const had = matchDirection(frameDirectionsOf(setup), way)
-    // A face a frame it has faces already: what was clicked shows (Paul, "show what you click").
+    // A face a frame it has faces already: what was clicked shows.
     if (had.index >= 0) {
       setFramePrompt(null)
       showClicked(setup, region, frameDirectionsOf(setup)[had.index]!, readings)
@@ -6923,7 +6923,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     }
     const pick: AxisPick = { axis: faceAxis.direction, from: faceAxis.kind, flipped: false, region }
     setFramePrompt(null)
-    // A setup facing this way already, that could move in: asked which (Paul).
+    // A setup facing this way already, that could move in: asked which.
     const listedThatWay = framesStaged.some(
       (frame) => frame.kind === 'face' && matchDirection([frame.direction], way).index >= 0,
     )

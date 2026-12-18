@@ -627,7 +627,7 @@ const pick = (region: number): PartPick =>
     doubled: false,
     modifiers: { secondary: false },
   }) as unknown as PartPick
-/** A click on a face whose own axis, as the viewer reads it, is `direction` (spec D-48). */
+/** A click on a face whose own axis, as the viewer reads it, is `direction` (D-48). */
 const facePick = (
   region: number,
   direction: { x: number; y: number; z: number } | null,
@@ -4882,7 +4882,7 @@ describe('the open folder', () => {
       fireEvent.click(within(planTree()).getByRole('button', { name: 'Actions for Folder 1' }))
       return within(await screen.findByRole('menu'))
     }
-    // Main's items stay beside Delete folder: whether they go is the spec's open question (D-46).
+    // Main's items stay beside Delete folder: whether they go is an open question (D-46).
     expect((await menu()).getAllByRole('menuitem').map((each) => each.textContent)).toEqual([
       'Machine earlier',
       'Machine later',
@@ -10935,7 +10935,7 @@ describe('hole groups', () => {
       await clickPart(pick(10))
       expect(box.getByText('1 hole to take out')).toBeInTheDocument()
       expect(orangeRegions()).toEqual([7, 8])
-      // Take 1 hole out closes what is open under the box too, as in a folder's card (Paul).
+      // Take 1 hole out closes what is open under the box too, as in a folder's card.
       fireEvent.click(footerButton('Take 1 hole out'))
       expect(screen.queryByRole('region', { name: 'Editing hole group' })).toBeNull()
       expect(screen.queryByRole('region', { name: 'Folder 1 details' })).toBeNull()
@@ -11716,7 +11716,7 @@ describe('a 3+2 setup and its frames', () => {
     })
     expect(viewer().arrows).toEqual([])
     expect(viewer().ownArrows).toEqual([])
-    // Its row clicked, its line stands out, no arrow; again, none does (Paul).
+    // Its row clicked, its line stands out, no arrow; again, none does.
     fireEvent.click(added.getByRole('button', { name: 'Show Frame 1 on the part' }))
     expect(viewer().tiltReach?.open).toBe(0)
     expect(viewer().ownArrows).toEqual([])
@@ -11724,7 +11724,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(viewer().tiltReach?.open).toBeNull()
     addListed()
     expect(await within(planTree()).findByRole('button', { name: 'Frame 1' })).toBeInTheDocument()
-    // Confirm closes the card (Paul); opened again, the frame is among those it has, the setup
+    // Confirm closes the card; opened again, the frame is among those it has, the setup
     // still without features.
     expect(screen.queryByRole('region', { name: 'Folder 1 details' })).toBeNull()
     openFolder()
@@ -11903,14 +11903,14 @@ describe('a 3+2 setup and its frames', () => {
     )
     expect(paintOf(4)).toBeDefined()
     // Its line on the dome too, the way its features are cut from, numbered as the frame it would
-    // become (Paul).
+    // become.
     expect(viewer().tiltReach?.frames).toMatchObject([{ direction: side, label: '1' }])
     fireEvent.click(takes.getByRole('button', { name: 'Show Folder 2 on the part' }))
     expect(paintOf(4)).toBeUndefined()
     expect(viewer().tiltReach?.frames).toEqual([])
     fireEvent.click(takes.getByRole('button', { name: 'Move Folder 2 to frame' }))
     expect(await framesList().findByText(/1 feature from Folder 2/)).toBeInTheDocument()
-    // Its features come with it: Edit (a pencil), as for a frame it has, not Add features (Paul).
+    // Its features come with it: Edit (a pencil), as for a frame it has, not Add features.
     expect(framesList().getByRole('button', { name: 'Edit Frame 1' })).toBeInTheDocument()
     expect(framesList().queryByRole('button', { name: 'Add features to Frame 1' })).toBeNull()
     expect(card('Folder 1').queryByRole('list', { name: 'Move Setups to Frames' })).toBeNull()
@@ -11921,12 +11921,12 @@ describe('a 3+2 setup and its frames', () => {
     expect(within(planTree()).getByRole('button', { name: 'Frame 1' })).toBeInTheDocument()
   })
 
-  it('steps the frame shown with ↑ and ↓, as a click on the next row would (Paul)', async () => {
+  it('steps the frame shown with ↑ and ↓, as a click on the next row would', async () => {
     await openPage({ draft: tilting(90, [{ tag: 'c0ffee' }, { tag: 'slot', direction: side }]) })
     openFolder()
     const had = within(card('Folder 1').getByRole('list', { name: 'Frames in this setup' }))
     const row = (name: string) => had.getByRole('button', { name: `Show ${name} on the part` })
-    // Machine Z and every frame lines on the reach, none standing out, no arrow (Paul).
+    // Machine Z and every frame lines on the reach, none standing out, no arrow.
     expect(viewer().tiltReach).toMatchObject({ open: null, alone: false })
     expect(viewer().arrows).toEqual([])
     fireEvent.click(row('Frame 1'))
@@ -12100,7 +12100,7 @@ describe('a 3+2 setup and its frames', () => {
     ).toEqual([back])
   })
 
-  it('shows what you click on a face a frame it has faces already: its feature selected, its frame alone, over Show Frame N, nothing listed (Paul)', async () => {
+  it('shows what you click on a face a frame it has faces already: its feature selected, its frame alone, over Show Frame N, nothing listed', async () => {
     await openPage({ draft: tilting(90, [{ tag: 'c0ffee' }, { tag: 'slot', direction: side }]) })
     openFolder()
     // Frame 2 shown from the card first: the whole reach, Frame 2 standing out.
@@ -12137,7 +12137,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(card('Folder 1').getByText('Confirm or Discard first.')).toBeInTheDocument()
   })
 
-  it('selects the feature of the frame the face faces first, where the face is in features of several frames (Paul)', async () => {
+  it('selects the feature of the frame the face faces first, where the face is in features of several frames', async () => {
     // Face 2 is the pocket's, cut from +Z (Frame 1), and a rim's, cut from +X (Frame 2).
     const rim = { tag: 'rim', featureType: 'face', regionIdxs: [2], machiningDirection: side }
     stub.model = { ...MODEL, features: [...MODEL.features, rim] }
@@ -12153,7 +12153,7 @@ describe('a 3+2 setup and its frames', () => {
     })
   })
 
-  it('drops the question of a setup facing a face once a face of a frame it has is clicked (Paul)', async () => {
+  it('drops the question of a setup facing a face once a face of a frame it has is clicked', async () => {
     const drawn = tilting(90, [{ tag: 'c0ffee' }])
     const [first] = drawn.setups
     const other = {
@@ -12177,7 +12177,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(card('Folder 1').queryByRole('group', { name: 'Setup faces this way' })).toBeNull()
   })
 
-  it('keeps the feature selected when a face of it is clicked on the model, though the face is another feature’s too (Paul)', async () => {
+  it('keeps the feature selected when a face of it is clicked on the model, though the face is another feature’s too', async () => {
     // Face 3 is the pocket's and the floor's, both held in Frame 1.
     await openPage({ draft: tilting(90, [{ tag: 'c0ffee' }, { tag: 'floor' }]) })
     openFolder()
@@ -12192,7 +12192,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(featureHeading(/^Face$/)).toBeInTheDocument()
   })
 
-  it('shows the frame a face faces where the setup holds no feature there: the whole reach, that frame standing out, nothing listed (Paul)', async () => {
+  it('shows the frame a face faces where the setup holds no feature there: the whole reach, that frame standing out, nothing listed', async () => {
     await openPage({ draft: tilting(90, [{ tag: 'planned' }, { tag: 'slot', direction: side }]) })
     openFolder()
     // Face 2 is the pocket's, left to Toolpath; it faces +Z, Frame 1's way.
@@ -12247,7 +12247,7 @@ describe('a 3+2 setup and its frames', () => {
     fireEvent.click(within(planTree()).getByRole('radio', { name: 'Make Frame 1 active' }))
     await clickPart(facePick(4, side))
     fireEvent.click(footerButton('Confirm'))
-    // Confirm closes the frame's card (Paul).
+    // Confirm closes the frame's card.
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Frame 1 details' })).toBeNull(),
     )
@@ -12936,7 +12936,7 @@ describe('a 3+2 setup and its frames', () => {
       fireEvent.click(await within(planTree()).findByRole('radio', { name: 'Make Frame 1 active' }))
       await clickPart(facePick(5, tilted))
       fireEvent.click(footerButton('Confirm'))
-      // Confirm closes the frame's card (Paul).
+      // Confirm closes the frame's card.
       await waitFor(() =>
         expect(screen.queryByRole('region', { name: 'Frame 1 details' })).toBeNull(),
       )
@@ -12960,7 +12960,7 @@ describe('a 3+2 setup and its frames', () => {
       expect(dot('Frame 1')).toBe('rgb(0, 0, 2)')
       fireEvent.click(within(planTree()).getByRole('radio', { name: 'Make Frame 1 active' }))
       expect(card('Frame 1').getByText('Frame · 1 feature')).toBeInTheDocument()
-      // Opened, its own line is drawn alone: no arrow, no cap, no other line (Paul).
+      // Opened, its own line is drawn alone: no arrow, no cap, no other line.
       expect(viewer().ownArrows).toEqual([])
       expect(viewer().tiltReach).toMatchObject({
         frames: [{ direction: tilted, label: '1' }],
@@ -12969,7 +12969,7 @@ describe('a 3+2 setup and its frames', () => {
       })
       fireEvent.click(card('Frame 1').getByRole('button', { name: 'Close' }))
       openFolder()
-      // Stated, a click on it again shows what was clicked: its feature, its frame alone (Paul).
+      // Stated, a click on it again shows what was clicked: its feature, its frame alone.
       await clickPart(facePick(5, tilted))
       expect(featureHeading(/^Blind hole$/)).toBeInTheDocument()
       expect(viewer().tiltReach).toMatchObject({
@@ -13246,7 +13246,7 @@ describe('a 3+2 setup and its frames', () => {
       expect(viewer().tiltReach?.picking).toBe(false)
       await addFrameAt(5, side)
       // While picked, drawn as if added: the reach stays, cap and machine Z's line with it, the
-      // face's frame numbered on it; no arrow. Picked on: drawn with Arrows off too (Paul).
+      // face's frame numbered on it; no arrow. Picked on: drawn with Arrows off too.
       expect(viewer().tiltReach).toMatchObject({
         frames: [{ direction: side, label: '1' }],
         alone: false,
@@ -13568,7 +13568,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(viewer().arrows).toEqual([0])
   })
 
-  it('draws one arrow for a 3+2 setup, the way it is held; a frame pointed at draws its setup’s reach, its line standing out, no arrow bouncing (Paul)', async () => {
+  it('draws one arrow for a 3+2 setup, the way it is held; a frame pointed at draws its setup’s reach, its line standing out, no arrow bouncing', async () => {
     const down = { x: 0, y: -1, z: 0 }
     stub.model = { ...MODEL, candidateDirections: [up, side, down] }
     // Folder 1, 3+2 held +Z: the face from +Z (Frame 1), the slot from +X (Frame 2); Folder 2, 3 axis from −Y.
@@ -13583,8 +13583,8 @@ describe('a 3+2 setup and its frames', () => {
       .closest<HTMLElement>('[data-folder-row]')!
     expect(viewer().tiltReach ?? null).toBeNull()
     fireEvent.pointerEnter(frame)
-    // Nothing open: its setup's reach, Frame 2's line standing out; no 3D arrow of its +X (Paul,
-    // "the frame's line on the dome, not an arrow").
+    // Nothing open: its setup's reach, Frame 2's line standing out; no 3D arrow of its +X: the
+    // frame's line on the dome, not an arrow.
     expect(viewer().bouncingArrow).toBeNull()
     expect(viewer().arrows).toEqual([0, 2])
     expect(viewer().tiltReach).toMatchObject({ direction: up, open: 1, alone: false })
@@ -13625,7 +13625,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(viewer().tiltReach).toMatchObject({ open: 0, alone: false })
   })
 
-  it('draws the whole reach for a frame pointed at that the reach drawn alone does not show, it standing out, no arrow (Paul)', async () => {
+  it('draws the whole reach for a frame pointed at that the reach drawn alone does not show, it standing out, no arrow', async () => {
     await openPage({ draft: tilting(90, [{ tag: 'planned' }, { tag: 'slot', direction: side }]) })
     const rowOf = (name: string) =>
       within(planTree())
@@ -13647,7 +13647,7 @@ describe('a 3+2 setup and its frames', () => {
     })
   })
 
-  it('draws another 3+2 setup’s reach for its frame pointed at, that frame standing out, not the open setup’s frame facing the same way (Paul)', async () => {
+  it('draws another 3+2 setup’s reach for its frame pointed at, that frame standing out, not the open setup’s frame facing the same way', async () => {
     const drawn = tilting(90, [{ tag: 'c0ffee' }])
     const [first] = drawn.setups
     // Folder 2, 3+2 held +X: Frame 1 its own +X (the slot), Frame 2 from +Z (the face).
@@ -13702,7 +13702,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(viewer().arrows).toEqual([])
     expect(viewer().ownArrows).toEqual([])
     // The open pocket selected, from +X (Frame 2): its frame's line alone, as if Frame 2 were open,
-    // as a feature selected shows only its own way (Paul); no arrow.
+    // as a feature selected shows only its own way; no arrow.
     fireEvent.click(within(planTree()).getByRole('button', { name: 'Expand Frame 2' }))
     const slotRow = () =>
       within(planTree())
@@ -13739,7 +13739,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(viewer().arrows).toEqual([])
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(viewer().tiltReach).toMatchObject({ open: null, alone: false })
-    // A frame open: its own line alone, no arrow, no cap, no machine Z, no other frame (Paul).
+    // A frame open: its own line alone, no arrow, no cap, no machine Z, no other frame.
     fireEvent.click(within(planTree()).getByRole('radio', { name: 'Make Frame 2 active' }))
     expect(viewer().arrows).toEqual([])
     expect(viewer().ownArrows).toEqual([])
@@ -13755,7 +13755,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(viewer().arrows).toEqual([])
   })
 
-  it('shows what was clicked last: a feature clicked after Show Frame N draws its own frame alone; back on the card, Frame N stands out on the whole reach (Paul)', async () => {
+  it('shows what was clicked last: a feature clicked after Show Frame N draws its own frame alone; back on the card, Frame N stands out on the whole reach', async () => {
     await openPage({ draft: tilting(90, [{ tag: 'c0ffee' }, { tag: 'slot', direction: side }]) })
     openFolder()
     const show = (name: string) =>
@@ -13788,7 +13788,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(viewer().tiltReach?.frames.map(({ direction }) => direction)).toEqual([up, side])
   })
 
-  it('draws the frame of a hole group’s hole selected alone, found by the way it is cut (Paul)', async () => {
+  it('draws the frame of a hole group’s hole selected alone, found by the way it is cut', async () => {
     stub.model = HOLE_MODEL
     stub.sheets = HOLE_SHEETS
     // Frame 1 from +Z, the setup's own way: the holes; Frame 2 from +X: the slot.
@@ -13810,7 +13810,7 @@ describe('a 3+2 setup and its frames', () => {
     })
   })
 
-  it('draws the frame of a feature of the setup’s own selected alone, found by the way it is cut (Paul)', async () => {
+  it('draws the frame of a feature of the setup’s own selected alone, found by the way it is cut', async () => {
     // Frame 1 from +Z: the pocket; Frame 2 from +X: face 5 as a feature of the setup's own.
     await openPage({
       draft: tilting(90, [
@@ -13848,7 +13848,7 @@ describe('a 3+2 setup and its frames', () => {
     expect(viewer().tiltReach?.frames.map(({ direction }) => direction)).toEqual([up, side])
   })
 
-  it('makes a frame’s line stand out while its row in the tree is pointed at, the setup open (Paul)', async () => {
+  it('makes a frame’s line stand out while its row in the tree is pointed at, the setup open', async () => {
     const down = { x: 0, y: -1, z: 0 }
     stub.model = { ...MODEL, candidateDirections: [up, side, down] }
     const drawn = tilting(90, [{ tag: 'planned' }, { tag: 'slot', direction: side }])
@@ -13995,7 +13995,7 @@ describe('a 3+2 setup and its frames', () => {
       expect(viewer().arrows).toEqual([])
       fireEvent.click(resultRow('Frame 2'))
       expect(resultRow('Frame 2')).toHaveAttribute('aria-pressed', 'true')
-      // The frame pressed, its line alone: no cap, no machine Z, no other frame, no arrow (Paul, as
+      // The frame pressed, its line alone: no cap, no machine Z, no other frame, no arrow (as
       // in Plan Part); the setup pressed again, all of it back.
       expect(viewer().tiltReach).toMatchObject({
         frames: [{ direction: side, label: '2' }],
@@ -14143,7 +14143,7 @@ describe('a 3+2 setup and its frames', () => {
       expect(viewer().tiltReach?.frames).toEqual([{ direction: side, label: '2', color: 2 }])
     })
 
-    it('draws one arrow for a 3+2 setup, the way it is held; a frame pointed at draws its setup’s reach, its line standing out, no arrow bouncing, as in Plan Part (Paul)', async () => {
+    it('draws one arrow for a 3+2 setup, the way it is held; a frame pointed at draws its setup’s reach, its line standing out, no arrow bouncing, as in Plan Part', async () => {
       // Folder 1 held +Z, its one frame the slot, cut from +X: Toolpath's setup of it starts at +X.
       await openPage({
         stage: 'review',
@@ -14154,7 +14154,7 @@ describe('a 3+2 setup and its frames', () => {
       const rowOf = (name: string) =>
         resultRow(name).closest<HTMLElement>('[data-setup-row] > div')!
       expect(viewer().tiltReach ?? null).toBeNull()
-      // The frame's line on its setup's reach stands out: no arrow of its own +X bounces (Paul).
+      // The frame's line on its setup's reach stands out: no arrow of its own +X bounces.
       fireEvent.pointerEnter(rowOf('Frame 1'))
       expect(viewer().bouncingArrow).toBeNull()
       expect(viewer().arrows).toEqual([0])
@@ -14210,7 +14210,7 @@ describe('a 3+2 setup and its frames', () => {
       }
     })
 
-    it('makes a frame’s line stand out while its row is pointed at, its 3+2 setup open, as in Plan Part (Paul)', async () => {
+    it('makes a frame’s line stand out while its row is pointed at, its 3+2 setup open, as in Plan Part', async () => {
       await openPage({
         stage: 'review',
         draft: framed(),

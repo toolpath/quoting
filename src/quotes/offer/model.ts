@@ -1,7 +1,7 @@
 /**
  * A part's options: the quantities it is offered at, its deliveries (the matrix columns) and the
  * quantity × delivery pairs a customer can buy. The stored shapes, and what each name means, are
- * `docs/specs/quote-options.md` § The stored shapes.
+ * below.
  */
 
 /** `estimate_profiles.deliveries`: what Settings › Estimates holds for one profile. */

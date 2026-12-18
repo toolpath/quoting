@@ -14,7 +14,7 @@ const SESSION = {
   workspaceId: 'workspace-1',
   issuer: 'https://accounts.example.com',
   subject: 'sub-1',
-  email: 'ana@shop.com',
+  email: 'ana@shop.example',
   name: null,
   role: null,
 }
@@ -82,19 +82,23 @@ describe('sessionAuthenticator', () => {
     })
 
     it('keeps one still on the allowlist, by address or by domain', async () => {
-      expect(await principalOf(HTTPS, { headers: COOKIE }, only(['ana@shop.com']))).not.toBeNull()
-      expect(await principalOf(HTTPS, { headers: COOKIE }, only([], ['shop.com']))).not.toBeNull()
+      expect(
+        await principalOf(HTTPS, { headers: COOKIE }, only(['ana@shop.example'])),
+      ).not.toBeNull()
+      expect(
+        await principalOf(HTTPS, { headers: COOKIE }, only([], ['shop.example'])),
+      ).not.toBeNull()
     })
 
     it('ends one the allowlist has since dropped, and signs nobody in by it', async () => {
-      expect(await principalOf(HTTPS, { headers: COOKIE }, only(['bo@shop.com']))).toBeNull()
+      expect(await principalOf(HTTPS, { headers: COOKIE }, only(['bo@shop.example']))).toBeNull()
       expect(mocks.deleteSession).toHaveBeenCalledWith('tok')
     })
 
     it('ends one with no address once only an allowlist admits', async () => {
       mocks.findSession.mockResolvedValue({ ...SESSION, email: null })
 
-      expect(await principalOf(HTTPS, { headers: COOKIE }, only(['ana@shop.com']))).toBeNull()
+      expect(await principalOf(HTTPS, { headers: COOKIE }, only(['ana@shop.example']))).toBeNull()
       expect(mocks.deleteSession).toHaveBeenCalledWith('tok')
     })
 

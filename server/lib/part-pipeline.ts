@@ -799,9 +799,9 @@ const planSend =
  * plan recorded beside it (`planAnalyzed`) — first there for a plan stated by region: a plan send
  * that got no answer, twice, may have been queued all the same, and a key of its own would bill
  * that plan a second time. The Engine
- * answers a key it has seen on the same route, part and inputs with the job it queued then
- * (`preparePartJob` in engine-api's `queue-part-job.ts`), 202, billing nothing more; the same key
- * with other inputs it refuses, 409 `idempotency_key_reused`, billing nothing.
+ * answers a key it has seen on the same route, part and inputs with the job it queued then, 202,
+ * billing nothing more; the same key with other inputs it refuses, 409 `idempotency_key_reused`,
+ * billing nothing.
  */
 export const planKeyOf = (analysisJobId: string): string =>
   namedKey(PLAN_KEY_NAMESPACE, analysisJobId)

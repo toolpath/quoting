@@ -1,7 +1,6 @@
 /**
- * A part's options (`docs/specs/quote-options.md`): the stored shapes, their rules, every edit the
- * quote page makes, what an option costs and what the customer is offered. The browser and the
- * server both read it from here.
+ * A part's options: the stored shapes, their rules, every edit the quote page makes, what an option
+ * costs and what the customer is offered. The browser and the server both read it from here.
  */
 export * from './offer/model'
 export * from './offer/guards'

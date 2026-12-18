@@ -1,0 +1,60 @@
+# The documentation site of toolpath/quoting (https://toolpath.github.io/quoting/).
+#
+# This file belongs to the public repository, not to services: an org admin copies it to
+# toolpath/quoting at .github/workflows/pages.yml, beside close-prs.yml, and sets Settings → Pages →
+# Source to "GitHub Actions". The export never writes .github/, so it stays as the admin left it.
+# Each export commit to main then rebuilds the site from docs/ (`pnpm docs:build`).
+#
+# On the Team plan a Pages site is public even while its repository is private: with this file in
+# place, an export publishes the site (docs/ only) whether or not the repository is public, and the
+# site's links into the repository answer 404 until the repository is public.
+#
+# build runs the packages from npm (at the lockfile's versions) and holds nothing: no secret, a
+# read-only token that is not left in the checkout. deploy runs none of that code and alone may
+# write to Pages. Keep the github-pages environment's deployment branches at main only (GitHub's
+# default for it): that, not the `if` below, is what stops a run from another branch.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm docs:build
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs/.vitepress/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

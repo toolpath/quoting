@@ -74,10 +74,10 @@ const pay = (revisionId: string, paidAt: Date | null) =>
   )
 
 const count = async (table: string, column: string, id: string): Promise<number> => {
-  const [row] = (await dataSource.query(
+  const [row] = await dataSource.query<Array<{ n: number }>>(
     `SELECT count(*)::int AS n FROM "${table}" WHERE "${column}" = $1`,
     [id],
-  )) as Array<{ n: number }>
+  )
   return row!.n
 }
 
@@ -177,16 +177,16 @@ describe('setQuoteStage naming a revision', () => {
 
     expect(await setQuoteStage(WORKSPACE, quoteId, 'estimated', firstRevisionId)).toBe('superseded')
 
-    const [open] = (await dataSource.query(
+    const [open] = await dataSource.query<Array<{ sentAt: Date | null; outcome: string | null }>>(
       `SELECT "sentAt", "outcome" FROM "quote_revisions" WHERE "id" = $1`,
       [openRevisionId],
-    )) as Array<{ sentAt: Date | null; outcome: string | null }>
+    )
     expect(open).toEqual({ sentAt: null, outcome: null })
     expect(await count('assemblies', 'revisionId', openRevisionId)).toBe(1)
-    const [assembly] = (await dataSource.query(
+    const [assembly] = await dataSource.query<Array<{ stage: string }>>(
       `SELECT "stage" FROM "assemblies" WHERE "revisionId" = $1`,
       [openRevisionId],
-    )) as Array<{ stage: string }>
+    )
     expect(assembly!.stage).toBe('estimate')
   })
 })

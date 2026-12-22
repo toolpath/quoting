@@ -66,9 +66,10 @@ const pagePriced = async (partId: string): Promise<string | null> => {
 }
 
 const ownOf = async (partId: string): Promise<string | null> => {
-  const [row] = (await dataSource.query(`SELECT "estimateProfileId" FROM "parts" WHERE "id" = $1`, [
-    partId,
-  ])) as Array<{ estimateProfileId: string | null }>
+  const [row] = await dataSource.query<Array<{ estimateProfileId: string | null }>>(
+    `SELECT "estimateProfileId" FROM "parts" WHERE "id" = $1`,
+    [partId],
+  )
   return row!.estimateProfileId
 }
 
@@ -196,10 +197,10 @@ describe('a part’s own estimate profile, on Postgres', () => {
     if (typeof next === 'string') {
       throw new Error(next)
     }
-    const [copy] = (await dataSource.query(
+    const [copy] = await dataSource.query<Array<{ id: string; estimateProfileId: string | null }>>(
       `SELECT "id", "estimateProfileId" FROM "parts" WHERE "revisionId" = $1 ORDER BY "position"`,
       [next.id],
-    )) as Array<{ id: string; estimateProfileId: string | null }>
+    )
     expect(copy!.estimateProfileId).toBe(RUSH)
     expect(await savePartEstimate(WORKSPACE, BRACKET, { estimateProfileId: null })).toBe('locked')
     expect(await ownOf(BRACKET)).toBe(RUSH)

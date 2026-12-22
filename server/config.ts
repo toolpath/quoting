@@ -273,9 +273,8 @@ const resolveStripe = (): StripeConfig | null => {
   return { secretKey, publishableKey, webhookSecret: optional(env.STRIPE_WEBHOOK_SECRET) }
 }
 
-const appUrl = resolveAppUrl()
-
-export const config: Config = {
+/** Parse the current environment into a startup configuration snapshot. */
+export const readConfig = (): Config => ({
   database: {
     url: optional(env.DATABASE_URL),
     host: withDefault(env.DATABASE_HOST, 'localhost'),
@@ -295,14 +294,16 @@ export const config: Config = {
   },
   server: {
     port: integer(env.PORT, 3000),
-    appUrl,
+    appUrl: resolveAppUrl(),
     pendingImportMaxBytes: positive(env.PENDING_IMPORT_MAX_BYTES, 2 * 1024 ** 3),
     pendingImportClientMaxBytes: positive(env.PENDING_IMPORT_CLIENT_MAX_BYTES, 128 * 1024 ** 2),
   },
   email: resolveEmail(),
   storage: resolveStorage(),
   stripe: resolveStripe(),
-}
+})
+
+export const config: Config = readConfig()
 
 /** A comma-separated list, blanks dropped. */
 const list = (value: string | undefined): Array<string> =>

@@ -28,9 +28,9 @@ const dataSource = AppDataSource
 let workspaceId: string
 
 const newWorkspace = async (): Promise<string> => {
-  const [row] = (await dataSource.query(
+  const [row] = await dataSource.query<Array<{ id: string }>>(
     `INSERT INTO "workspaces" ("lastSeenAt") VALUES (now()) RETURNING "id"`,
-  )) as Array<{ id: string }>
+  )
   return row!.id
 }
 
@@ -103,9 +103,11 @@ describe('sessions, on Postgres', () => {
     expect(await findSession(token)).toEqual(session)
     expect(session).toMatchObject(identity())
     expect(session).not.toHaveProperty('tokenHash')
-    const [row] = (await dataSource.query(`SELECT "tokenHash" FROM "auth_sessions"`)) as Array<{
-      tokenHash: string
-    }>
+    const [row] = await dataSource.query<
+      Array<{
+        tokenHash: string
+      }>
+    >(`SELECT "tokenHash" FROM "auth_sessions"`)
     expect(row!.tokenHash).toBe(hashToken(token))
     expect(row!.tokenHash).not.toContain(token)
   })
@@ -171,9 +173,9 @@ describe('sessions, on Postgres', () => {
       lastSeenAt: `now() - interval '1 minute'`,
       idleExpiresAt: `now() + interval '1 hour'`,
     })
-    const [before] = (await dataSource.query(
+    const [before] = await dataSource.query<Array<{ lastSeenAt: Date; idleExpiresAt: Date }>>(
       `SELECT "lastSeenAt", "idleExpiresAt" FROM "auth_sessions"`,
-    )) as Array<{ lastSeenAt: Date; idleExpiresAt: Date }>
+    )
 
     const found = await findSession(token)
 
@@ -187,9 +189,9 @@ describe('sessions, on Postgres', () => {
       lastSeenAt: `now() - interval '10 minutes'`,
       idleExpiresAt: `now() + interval '1 hour'`,
     })
-    const [before] = (await dataSource.query(
+    const [before] = await dataSource.query<Array<{ lastSeenAt: Date; idleExpiresAt: Date }>>(
       `SELECT "lastSeenAt", "idleExpiresAt" FROM "auth_sessions"`,
-    )) as Array<{ lastSeenAt: Date; idleExpiresAt: Date }>
+    )
 
     const found = await findSession(token, { touch: false })
 

@@ -10,12 +10,11 @@
 #
 # The @toolpath packages come from npm at the versions pnpm-lock.yaml names, so the build needs no
 # credentials.
-ARG NODE_VERSION=24
+ARG NODE_VERSION=26.15.1
 
-# --- base: node, with pnpm at the version package.json names ---
+# --- base: node and pnpm ---
 FROM node:${NODE_VERSION}-slim AS base
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+RUN npm install --global pnpm@12.18.0
 WORKDIR /app
 
 # --- deps: only what the server runs with ---

@@ -284,10 +284,10 @@ describe('deleting a setting processes use, on Postgres', () => {
     ).toBe(true)
     expect(await exists('materials', ids.material)).toBe(false)
     expect(await processNames(WORKSPACE)).toEqual(['Fine', 'Harvey v1'])
-    const defaults = (await dataSource.query(
+    const defaults = await dataSource.query<Array<unknown>>(
       `SELECT 1 FROM "processes" WHERE "workspaceId" = $1 AND "isDefault"`,
       [WORKSPACE],
-    )) as Array<unknown>
+    )
     expect(defaults).toHaveLength(0)
     // Another workspace's process, and its default, are untouched.
     expect(await processNames(OTHER_WORKSPACE)).toEqual(['Aluminium'])

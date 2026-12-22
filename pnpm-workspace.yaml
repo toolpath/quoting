@@ -9,6 +9,11 @@ allowBuilds:
   esbuild: true
   sharp: true
 
+# Use development server versions with the upstream security fixes in the standalone export.
+overrides:
+  '@hono/vite-dev-server>@hono/node-server': 2.1.13
+  'vitepress>vite': 6.4.6
+
 # @hono/vite-dev-server imports vite but does not declare it.
 packageExtensions:
   '@hono/vite-dev-server':

@@ -151,39 +151,41 @@ const read = (id: string, workspaceId: string) => {
 
 /** The workspace's steel, which is not the default material. */
 const steelOf = async (workspaceId: string): Promise<string> => {
-  const [steel] = (await dataSource.query(
+  const [steel] = await dataSource.query<Array<{ id: string }>>(
     `SELECT "id" FROM "materials" WHERE "workspaceId" = $1 AND "family" = 'P'`,
     [workspaceId],
-  )) as Array<{ id: string }>
+  )
   return steel!.id
 }
 
 const tagOf = async (workspaceId: string): Promise<string> => {
-  const [tag] = (await dataSource.query(
+  const [tag] = await dataSource.query<Array<{ id: string }>>(
     `SELECT "id" FROM "tags" WHERE "workspaceId" = $1 LIMIT 1`,
     [workspaceId],
-  )) as Array<{ id: string }>
+  )
   return tag!.id
 }
 
 const quoteOf = async (quoteId: string) => {
-  const [quote] = (await dataSource.query(
+  const [quote] = await dataSource.query<Array<Record<string, unknown>>>(
     `SELECT q."workspaceId", q."reference", q."dueAt", c."firstName", c."lastName", c."companyName",
             c."email", c."id" AS "customerId"
        FROM "quotes" q JOIN "customers" c ON c."id" = q."customerId" WHERE q."id" = $1`,
     [quoteId],
-  )) as Array<Record<string, unknown>>
-  const parts = (await dataSource.query(
+  )
+  const parts = await dataSource.query<
+    Array<{ id: string; name: string; materialId: string; machineProfileId: string }>
+  >(
     `SELECT p."id", p."name", p."materialId", p."machineProfileId", p."toolCrib", p."estimateProfileId"
        FROM "parts" p JOIN "quote_revisions" r ON r."id" = p."revisionId" WHERE r."quoteId" = $1`,
     [quoteId],
-  )) as Array<{ id: string; name: string; materialId: string; machineProfileId: string }>
-  const files = (await dataSource.query(
+  )
+  const files = await dataSource.query<Array<{ filename: string; partIds: Array<string> }>>(
     `SELECT f."filename", array_remove(array_agg(l."partId"), NULL) AS "partIds"
        FROM "quote_files" f LEFT JOIN "quote_file_parts" l ON l."fileId" = f."id"
       WHERE f."quoteId" = $1 GROUP BY f."id"`,
     [quoteId],
-  )) as Array<{ filename: string; partIds: Array<string> }>
+  )
   return { quote: quote!, parts, files }
 }
 
@@ -259,10 +261,10 @@ describe('an import with a key', () => {
       email: 'Ada@Shop.example',
     })
     // The upload dialog's defaults: aluminium, the first machine.
-    const [aluminium] = (await dataSource.query(
+    const [aluminium] = await dataSource.query<Array<{ id: string }>>(
       `SELECT "id" FROM "materials" WHERE "workspaceId" = $1 AND "family" = 'N'`,
       [WORKSPACE],
-    )) as Array<{ id: string }>
+    )
     expect(parts).toHaveLength(1)
     expect(parts[0]).toMatchObject({
       name: 'bracket',
@@ -340,16 +342,16 @@ describe('an import with a key and fields', () => {
   it('opens a quote as the fields say, each name in any case', async () => {
     as(WORKSPACE)
     const steel = await named('materials', `AND "family" = 'P'`)
-    const [machine] = (await dataSource.query(
+    const [machine] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO "machine_profiles" ("workspaceId", "name", "maxRpm") VALUES ($1, 'Haas VF-2', 12000)
        RETURNING "id"`,
       [WORKSPACE],
-    )) as [{ id: string }]
-    const [rush] = (await dataSource.query(
+    )
+    const [rush] = await dataSource.query<Array<{ id: string }>>(
       `INSERT INTO "estimate_profiles" ("workspaceId", "name", "machiningRatePerHour", "nre", "setupCost")
        VALUES ($1, 'Rush', 150, 0, 0) RETURNING "id"`,
       [WORKSPACE],
-    )) as Array<{ id: string }>
+    )
 
     const response = await sendForm([
       ['from', '"Charles Babbage" <charles@engines.example>'],
@@ -387,7 +389,7 @@ describe('an import with a key and fields', () => {
     expect(parts).toEqual([
       expect.objectContaining({ materialId: steel.id, machineProfileId: machine.id }),
     ])
-    const [details] = (await dataSource.query(
+    const [details] = await dataSource.query<Array<Record<string, unknown>>>(
       `SELECT c."phone", c."address", r."customerNote", r."estimateProfileId", a."quantity",
               (SELECT array_agg(t."name" ORDER BY t."name") FROM "quote_tags" qt
                  JOIN "tags" t ON t."id" = qt."tagId" WHERE qt."quoteId" = q."id") AS "tags"
@@ -397,7 +399,7 @@ describe('an import with a key and fields', () => {
          JOIN "assemblies" a ON a."revisionId" = r."id"
         WHERE q."id" = $1`,
       [result.quoteId],
-    )) as Array<Record<string, unknown>>
+    )
     expect(details).toEqual({
       phone: '+44 20 7946 0000',
       address: '1 Dorset Street, London',
@@ -691,10 +693,10 @@ describe('the importer', () => {
   it.each(['new', 'existing'])(
     'keeps an imported part’s own estimate profile on a %s quote',
     async (into) => {
-      const [{ id: profileId }] = (await dataSource.query(
+      const [{ id: profileId }] = await dataSource.query<[{ id: string }]>(
         `INSERT INTO "estimate_profiles" ("workspaceId", "name") VALUES ($1, $2) RETURNING "id"`,
         [WORKSPACE, `Imported rush for ${into} quote`],
-      )) as [{ id: string }]
+      )
       as(WORKSPACE)
       const existing =
         into === 'existing'
@@ -719,10 +721,10 @@ describe('the importer', () => {
   )
 
   it('refuses another workspace’s estimate profile before uploading or claiming, then allows a retry', async () => {
-    const [{ id: profileId }] = (await dataSource.query(
+    const [{ id: profileId }] = await dataSource.query<[{ id: string }]>(
       `SELECT "id" FROM "estimate_profiles" WHERE "workspaceId" = $1 LIMIT 1`,
       [OTHER_WORKSPACE],
-    )) as [{ id: string }]
+    )
     const id = await held()
     const refused = await claim(id, WORKSPACE, {
       files: [{ index: 1, estimateProfileId: profileId }],
@@ -738,10 +740,10 @@ describe('the importer', () => {
   })
 
   it.each(['new', 'existing'])('tags the %s quote it claims into', async (into) => {
-    const tags = (await dataSource.query(
+    const tags = await dataSource.query<Array<{ id: string; name: string }>>(
       `SELECT "id", "name" FROM "tags" WHERE "workspaceId" = $1 ORDER BY "name" LIMIT 2`,
       [WORKSPACE],
-    )) as Array<{ id: string; name: string }>
+    )
     expect(tags).toHaveLength(2)
     as(WORKSPACE)
     const existing =
@@ -766,10 +768,10 @@ describe('the importer', () => {
   })
 
   it('applies tag additions and removals when claiming into an existing quote', async () => {
-    const tags = (await dataSource.query(
+    const tags = await dataSource.query<Array<{ id: string }>>(
       `SELECT "id" FROM "tags" WHERE "workspaceId" = $1 ORDER BY "name" LIMIT 2`,
       [WORKSPACE],
-    )) as Array<{ id: string }>
+    )
     expect(tags).toHaveLength(2)
     as(WORKSPACE)
     const existing = await imported(await send([pdf()], { from: 'tags@shop.example' }, true))
@@ -821,11 +823,11 @@ describe('the importer', () => {
   })
 
   it('prices a new quote it claims into at the estimate profile chosen', async () => {
-    const [{ id: profileId }] = (await dataSource.query(
+    const [{ id: profileId }] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO "estimate_profiles" ("workspaceId", "name") VALUES ($1, 'Imported quote rush')
         RETURNING "id"`,
       [WORKSPACE],
-    )) as [{ id: string }]
+    )
     const id = await held()
     const result = await imported(await claim(id, WORKSPACE, { estimateProfileId: profileId }))
 
@@ -838,10 +840,10 @@ describe('the importer', () => {
   })
 
   it('refuses an estimate profile for an existing quote, or another workspace’s, before uploading or claiming', async () => {
-    const [{ id: theirs }] = (await dataSource.query(
+    const [{ id: theirs }] = await dataSource.query<[{ id: string }]>(
       `SELECT "id" FROM "estimate_profiles" WHERE "workspaceId" = $1 LIMIT 1`,
       [OTHER_WORKSPACE],
-    )) as [{ id: string }]
+    )
     as(WORKSPACE)
     const existing = await imported(await send([pdf()], { from: 'ada@shop.example' }, true))
     const id = await held()
@@ -860,11 +862,11 @@ describe('the importer', () => {
 
   it('claims into a new quote as chosen: customer, reference, due date and each file', async () => {
     const steel = await steelOf(WORKSPACE)
-    const [{ id: secondMachine }] = (await dataSource.query(
+    const [{ id: secondMachine }] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO "machine_profiles" ("workspaceId", "name", "maxRpm") VALUES ($1, 'Second mill', 12000)
        RETURNING "id"`,
       [WORKSPACE],
-    )) as [{ id: string }]
+    )
     as(null)
     const sent = await send(
       [pdf(), step(), new File(['ISO-10303-21;'], 'spare.step'), new File(['ISO'], 'skip.step')],
@@ -1461,11 +1463,11 @@ describe('an import’s processes', () => {
     fields: Record<string, unknown>,
   ) => {
     const keys = Object.keys(fields)
-    const [row] = (await dataSource.query(
+    const [row] = await dataSource.query<Array<{ id: string }>>(
       `INSERT INTO "processes" ("workspaceId", "name", ${keys.map((key) => `"${key}"`).join(', ')})
        VALUES ($1, $2, ${keys.map((_, at) => `$${at + 3}`).join(', ')}) RETURNING "id"`,
       [workspaceId, name, ...Object.values(fields)],
-    )) as Array<{ id: string }>
+    )
     return row!.id
   }
   const partsOf = async (quoteId: string) =>

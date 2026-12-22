@@ -15,7 +15,7 @@ const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
 const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024
 
 const quoteThumbnail = (artifact: StoredArtifact | null): QuoteThumbnail | null => {
-  if (!artifact || !artifact.contentType.toLowerCase().startsWith('image/png')) {
+  if (!artifact?.contentType.toLowerCase().startsWith('image/png')) {
     return null
   }
   const bytes = Buffer.from(artifact.body)

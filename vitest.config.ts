@@ -61,6 +61,10 @@ export default defineConfig({
             },
           },
           environment: 'jsdom',
+          // Let Vitest install jsdom's storage globals on Node versions that provide their own.
+          execArgv: process.allowedNodeEnvironmentFlags.has('--no-experimental-webstorage')
+            ? ['--no-experimental-webstorage']
+            : [],
           // This project drives real page and popup interactions on shared CI runners.
           testTimeout: 30_000,
           include: ['src/**/*.test.tsx'],

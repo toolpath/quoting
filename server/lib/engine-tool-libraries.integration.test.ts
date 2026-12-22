@@ -57,16 +57,16 @@ const library = async (
   name: string,
   count = 1,
 ): Promise<{ id: string; versions: Array<string> }> => {
-  const [{ id }] = (await dataSource.query(
+  const [{ id }] = await dataSource.query<[{ id: string }]>(
     `INSERT INTO "explicit_tool_libraries" ("workspaceId", "name") VALUES ($1, $2) RETURNING "id"`,
     [workspaceId, name],
-  )) as [{ id: string }]
+  )
   const versions: Array<string> = []
   for (let number = 1; number <= count; number += 1) {
-    const [row] = (await dataSource.query(
+    const [row] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO "explicit_tool_library_versions" ("libraryId", "number", "filename", "s3Key", "sha256", "sizeBytes", "toolCount") VALUES ($1, $2, 'shop.json', $3, 'h', 2, 1) RETURNING "id"`,
       [id, number, `orgs/${workspaceId}/tool-libraries/${id}/${number}.json`],
-    )) as [{ id: string }]
+    )
     versions.push(row.id)
   }
   return { id, versions }

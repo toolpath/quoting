@@ -143,14 +143,13 @@ const seedQuote = async ({
 
 /** Everything Won writes: the revision's stamps and kept lines, and the assembly's sign-off. */
 const written = async ({ revisionId, assemblyId }: Seeded) => {
-  const [revision] = (await dataSource.query(
-    `SELECT "sentAt", "outcome", "wonLines" FROM "quote_revisions" WHERE "id" = $1`,
-    [revisionId],
-  )) as Array<{ sentAt: Date | null; outcome: string | null; wonLines: unknown }>
-  const [assembly] = (await dataSource.query(
+  const [revision] = await dataSource.query<
+    Array<{ sentAt: Date | null; outcome: string | null; wonLines: unknown }>
+  >(`SELECT "sentAt", "outcome", "wonLines" FROM "quote_revisions" WHERE "id" = $1`, [revisionId])
+  const [assembly] = await dataSource.query<Array<{ stage: string; completedAt: Date | null }>>(
     `SELECT "stage", "completedAt" FROM "assemblies" WHERE "id" = $1`,
     [assemblyId],
-  )) as Array<{ stage: string; completedAt: Date | null }>
+  )
   return { revision: revision!, assembly: assembly! }
 }
 

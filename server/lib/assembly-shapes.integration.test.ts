@@ -276,14 +276,14 @@ describe('writing a file’s shapes as its parts are made', () => {
     if (typeof next === 'string') {
       throw new Error(next)
     }
-    const [copy] = (await dataSource.query(
+    const [copy] = await dataSource.query<Array<{ id: string }>>(
       `SELECT "id" FROM "assemblies" WHERE "revisionId" = $1`,
       [next.id],
-    )) as Array<{ id: string }>
-    const parts = (await dataSource.query(
+    )
+    const parts = await dataSource.query<Array<{ id: string; name: string; shapeId: string }>>(
       `SELECT "id", "name", "shapeId" FROM "parts" WHERE "revisionId" = $1 ORDER BY "position"`,
       [next.id],
-    )) as Array<{ id: string; name: string; shapeId: string }>
+    )
     const shapes = await shapesOf(copy!.id)
     const original = await shapesOf(ASSEMBLY)
     expect(shapes.map(({ id: _id, partId: _partId, ...rest }) => rest)).toEqual(
@@ -369,10 +369,12 @@ describe('writing a file’s shapes as its parts are made', () => {
         { meshStatus: 'ready', meshBounds: { length: 8, width: 8, height: 30 }, meshFailure: null },
         { meshStatus: 'failed', meshBounds: null, meshFailure: 'tessellation_failed: bad face' },
       ])
-      const sizes = (await dataSource.query(
-        `SELECT "id", "length", "width", "height" FROM "parts" WHERE "id" IN ($1, $2)`,
-        [PLATE, BOLT],
-      )) as Array<{ id: string; length: string; width: string; height: string }>
+      const sizes = await dataSource.query<
+        Array<{ id: string; length: string; width: string; height: string }>
+      >(`SELECT "id", "length", "width", "height" FROM "parts" WHERE "id" IN ($1, $2)`, [
+        PLATE,
+        BOLT,
+      ])
       expect(Object.fromEntries(sizes.map(({ id, ...size }) => [id, size]))).toEqual({
         // Sized from its mesh, along the file's axes.
         [PLATE]: { length: '40.000', width: '20.500', height: '6.000' },
@@ -734,10 +736,10 @@ describe('marking a file’s shapes', () => {
   it('marks the outer body, making its part with the upload’s inputs, linked, its copy the stock', async () => {
     // The upload was started from a process naming no stock: its parts take the workspace's
     // default.
-    const [process] = (await dataSource.query(
+    const [process] = await dataSource.query<Array<{ id: string }>>(
       `INSERT INTO "processes" ("workspaceId", "name") VALUES ($1, 'Frames') RETURNING "id"`,
       [WORKSPACE],
-    )) as Array<{ id: string }>
+    )
     await dataSource.query(
       `UPDATE "parts" SET "materialId" = NULL, "finish" = 'Anodize', "processId" = $2 WHERE "id" = $1`,
       [uploads[PART_FIRST], process!.id],
@@ -757,9 +759,10 @@ describe('marking a file’s shapes', () => {
       position: upload!.position + 1,
     })
     // Made and moved by this release, for the pods of the one before.
-    const counted = (await dataSource.query(`SELECT "pipelineMoves" FROM "parts" WHERE "id" = $1`, [
-      blankPart!.id,
-    ])) as Array<{ pipelineMoves: number }>
+    const counted = await dataSource.query<Array<{ pipelineMoves: number }>>(
+      `SELECT "pipelineMoves" FROM "parts" WHERE "id" = $1`,
+      [blankPart!.id],
+    )
     expect(counted[0]!.pipelineMoves).toBeGreaterThan(0)
     // The upload's inputs, and its shape's mesh's size: the part cut from it stays priced.
     expect(

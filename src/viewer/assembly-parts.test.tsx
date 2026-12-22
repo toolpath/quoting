@@ -99,8 +99,12 @@ vi.mock('@toolpath/viewer/engine', async (original) => ({
   displayMeshModel: (await original<typeof ViewerEngineModule>()).displayMeshModel,
   engineGeometryCache: {
     get: (model: unknown) => stub.resources.get(model),
-    retain: (resource: Resource) => void resource.references++,
-    release: (resource: Resource) => void resource.references--,
+    retain: (resource: Resource) => {
+      resource.references++
+    },
+    release: (resource: Resource) => {
+      resource.references--
+    },
   },
 }))
 // The grid and axes, as the collection's children: sized by its bounds, which the package tests.

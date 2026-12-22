@@ -86,14 +86,33 @@ describe('QuoteExpiry', () => {
 
   it('says why when the save is refused, and stays open', async () => {
     const user = userEvent.setup()
-    api.setQuoteExpiry.mockRejectedValue(new Error('No such quote.'))
-    renderExpiry({ expiresAt: EXPIRES })
+    let rejectSave!: (error: Error) => void
+    const pending = new Promise<never>((_resolve, reject) => {
+      rejectSave = reject
+    })
+    api.setQuoteExpiry.mockReturnValueOnce(pending)
+    const { onChanged } = renderExpiry({ expiresAt: EXPIRES })
 
     await user.click(screen.getByRole('button', { name: 'Edit expiry date' }))
+    const input = screen.getByLabelText<HTMLInputElement>('Expires')
     await user.keyboard('{Enter}')
 
+    expect(input.readOnly).toBe(true)
+    expect(input.disabled).toBe(false)
+    expect(document.activeElement).toBe(input)
+    await user.keyboard('{Enter}')
+    expect(api.setQuoteExpiry).toHaveBeenCalledOnce()
+
+    rejectSave(new Error('No such quote.'))
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'No such quote.')
-    expect(screen.getByLabelText('Expires')).toBeTruthy()
+    expect(screen.getByLabelText('Expires')).toBe(input)
+    expect(input.readOnly).toBe(false)
+    expect(document.activeElement).toBe(input)
+
+    await user.keyboard('{Enter}')
+    expect(api.setQuoteExpiry).toHaveBeenCalledTimes(2)
+    expect(onChanged).toHaveBeenCalledOnce()
+    expect(screen.queryByLabelText('Expires')).toBeNull()
   })
 
   it('marks a date that has passed', () => {

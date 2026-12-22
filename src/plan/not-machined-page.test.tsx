@@ -11205,9 +11205,9 @@ describe('hole groups', () => {
       await openPage({ mountAt: 'setup' })
       await clickPart(pick(11))
       await pickThread('M6×1')
-      const percentage = feature().getByRole('spinbutton', {
+      const percentage = feature().getByRole<HTMLInputElement>('spinbutton', {
         name: 'Thread %',
-      }) as HTMLInputElement
+      })
       fireEvent.focus(percentage)
       fireEvent.change(percentage, { target: { value: '' } })
       expect(percentage.value).toBe('')
@@ -11220,9 +11220,9 @@ describe('hole groups', () => {
       await openPage({ mountAt: 'setup' })
       await clickPart(pick(11))
       await pickThread('M6×1')
-      const percentage = feature().getByRole('spinbutton', {
+      const percentage = feature().getByRole<HTMLInputElement>('spinbutton', {
         name: 'Thread %',
-      }) as HTMLInputElement
+      })
       fireEvent.focus(percentage)
       fireEvent.change(percentage, { target: { value: '66.6666667' } })
       fireEvent.blur(percentage)
@@ -11234,9 +11234,9 @@ describe('hole groups', () => {
       await openPage({ mountAt: 'setup' })
       await clickPart(pick(11))
       await pickThread('M6×1')
-      const percentage = feature().getByRole('spinbutton', {
+      const percentage = feature().getByRole<HTMLInputElement>('spinbutton', {
         name: 'Thread %',
-      }) as HTMLInputElement
+      })
       fireEvent.focus(percentage)
       fireEvent.change(percentage, { target: { value: '90' } })
       fireEvent.keyDown(percentage, { key: 'Escape' })
@@ -11249,9 +11249,9 @@ describe('hole groups', () => {
       await openPage({ mountAt: 'setup' })
       await clickPart(pick(11))
       await pickThread('M6×1')
-      const percentage = feature().getByRole('spinbutton', {
+      const percentage = feature().getByRole<HTMLInputElement>('spinbutton', {
         name: 'Thread %',
-      }) as HTMLInputElement
+      })
       fireEvent.focus(percentage)
       fireEvent.change(percentage, { target: { value: '7' } })
       expect(feature().getByText(/· 75 %, right-hand/)).toBeInTheDocument()

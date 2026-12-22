@@ -60,17 +60,17 @@ const RUSH = { source: 'rush', name: 'Rush', businessDays: 10, markupPercent: 25
 const withRush = (offer: PartOffer) => edited(offer, (current) => addDelivery(current, RUSH))
 
 const estimateRow = async (partId: string) => {
-  const [row] = (await dataSource.query(
-    `SELECT "offer", "patches" FROM "part_estimates" WHERE "partId" = $1`,
-    [partId],
-  )) as Array<{ offer: PartOffer | null; patches: Record<string, unknown> } | undefined>
+  const [row] = await dataSource.query<
+    Array<{ offer: PartOffer | null; patches: Record<string, unknown> } | undefined>
+  >(`SELECT "offer", "patches" FROM "part_estimates" WHERE "partId" = $1`, [partId])
   return row
 }
 
 const modeOf = async (assemblyId: string): Promise<string | null> => {
-  const [row] = (await dataSource.query(`SELECT "deliveryMode" FROM "assemblies" WHERE "id" = $1`, [
-    assemblyId,
-  ])) as Array<{ deliveryMode: string | null }>
+  const [row] = await dataSource.query<Array<{ deliveryMode: string | null }>>(
+    `SELECT "deliveryMode" FROM "assemblies" WHERE "id" = $1`,
+    [assemblyId],
+  )
   return row!.deliveryMode
 }
 
@@ -219,13 +219,13 @@ describe('a part’s options, on Postgres', () => {
     if (typeof revision === 'string') {
       throw new Error(revision)
     }
-    const copies = (await dataSource.query(
+    const copies = await dataSource.query<Array<{ offer: PartOffer; deliveryMode: string }>>(
       `SELECT e."offer", a."deliveryMode" FROM "parts" p
        JOIN "assemblies" a ON a."id" = p."assemblyId"
        JOIN "part_estimates" e ON e."partId" = p."id"
        WHERE p."revisionId" <> $1 ORDER BY p."position"`,
       [REVISION],
-    )) as Array<{ offer: PartOffer; deliveryMode: string }>
+    )
     expect(copies).toEqual([
       { offer: (await estimateRow(BRACKET))?.offer, deliveryMode: 'parts' },
       { offer: { ...withRush(START), revision: 1 }, deliveryMode: 'parts' },

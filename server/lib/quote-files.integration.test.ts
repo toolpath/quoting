@@ -97,9 +97,10 @@ const link = (fileId: string, partId: string, method: 'PUT' | 'DELETE' = 'PUT') 
   api.request(fileUrl(fileId, `/parts/${partId}`), { method })
 
 const storageKeyOf = async (fileId: string): Promise<string> => {
-  const [row] = (await dataSource.query(`SELECT "storageKey" FROM "quote_files" WHERE "id" = $1`, [
-    fileId,
-  ])) as Array<{ storageKey: string }>
+  const [row] = await dataSource.query<Array<{ storageKey: string }>>(
+    `SELECT "storageKey" FROM "quote_files" WHERE "id" = $1`,
+    [fileId],
+  )
   return row!.storageKey
 }
 
@@ -305,10 +306,10 @@ describe('a quote’s files', () => {
     if (typeof next === 'string') {
       throw new Error(next)
     }
-    const copies = (await dataSource.query(
+    const copies = await dataSource.query<Array<{ id: string }>>(
       `SELECT "id" FROM "parts" WHERE "revisionId" = $1 ORDER BY "position"`,
       [next.id],
-    )) as Array<{ id: string }>
+    )
     const [partCopy, secondCopy] = copies.map((row) => row.id) as [string, string]
 
     const after = await list()
@@ -330,11 +331,11 @@ describe('a quote’s files', () => {
   it('links an upload to the marked parts of the latest revision named for it', async () => {
     as(WORKSPACE)
     // After the revise above: revision 1 is locked, revision 2 holds a copy of each `Bracket`.
-    const [latest] = (await dataSource.query(
+    const [latest] = await dataSource.query<[{ id: string; assemblyId: string }]>(
       `SELECT r."id", p."assemblyId" FROM "quote_revisions" r JOIN "parts" p ON p."revisionId" = r."id"
        WHERE r."quoteId" = $1 AND r."lockedAt" IS NULL LIMIT 1`,
       [QUOTE],
-    )) as [{ id: string; assemblyId: string }]
+    )
     const addPart = async (name: string, unmarked = false) => {
       const id = randomUUID()
       await dataSource.query(
@@ -346,10 +347,10 @@ describe('a quote’s files', () => {
     const named = await addPart('bracket.step')
     await addPart('bracket', true)
     await addPart('bracket-drawing')
-    const copies = (await dataSource.query(
+    const copies = await dataSource.query<Array<{ id: string }>>(
       `SELECT "id" FROM "parts" WHERE "revisionId" = $1 AND "name" = 'Bracket'`,
       [latest.id],
-    )) as Array<{ id: string }>
+    )
     expect(copies).not.toHaveLength(0)
 
     const file = await uploaded('C:\\drawings\\BRACKET.PDF', PDF)

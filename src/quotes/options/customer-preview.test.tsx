@@ -88,7 +88,7 @@ describe('CustomerPreview', () => {
     show([plate, bracket])
 
     expect(screen.getByText('$1,050.00')).toBeTruthy()
-    const radios = screen.getAllByRole('radio') as Array<HTMLInputElement>
+    const radios = screen.getAllByRole<HTMLInputElement>('radio')
     expect(radios.map((radio) => radio.checked)).toEqual([true, false])
     expect(radios.every((radio) => radio.disabled)).toBe(true)
     expect(screen.queryByRole('button', { name: /pay/i })).toBeNull()

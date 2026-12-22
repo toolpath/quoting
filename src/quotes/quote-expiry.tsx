@@ -78,15 +78,18 @@ export const QuoteExpiry: FC<{
             icon={ReturnIcon}
             iconPosition="right"
             value={value}
-            disabled={busy}
+            // Disabling the focused date input fires blur and closes the editor.
+            readOnly={busy}
             aria-label="Expires"
             onValueChange={(next) => setValue(next ?? '')}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault()
-                void save()
+                if (!busy) {
+                  void save()
+                }
               }
-              if (event.key === 'Escape') {
+              if (event.key === 'Escape' && !busy) {
                 setEditing(false)
               }
             }}

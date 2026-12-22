@@ -250,10 +250,10 @@ describe('a revision the release before makes', () => {
        SELECT $1, "setups" FROM "part_plan_drafts" WHERE "partId" = $2`,
       [copy.id, source],
     )
-    const [draft] = (await manager.query(
+    const [draft] = await manager.query<Array<{ plan: unknown; version: number }>>(
       `SELECT "plan", "version" FROM "part_plan_drafts" WHERE "partId" = $1`,
       [copy.id],
-    )) as Array<{ plan: unknown; version: number }>
+    )
     return draft
   }
 

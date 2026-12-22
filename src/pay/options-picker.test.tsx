@@ -169,7 +169,7 @@ describe('OptionsPicker', () => {
     await userEvent.click(rush.closest('label') as HTMLElement)
 
     expect(onSelect).toHaveBeenCalledWith('part:Bracket', '10.Rush')
-    const chosen = screen.getByRole('radio', { name: '10 · Standard' }) as HTMLInputElement
+    const chosen = screen.getByRole<HTMLInputElement>('radio', { name: '10 · Standard' })
     expect(chosen.checked).toBe(true)
     expect(chosen.closest('label')?.className).toContain('bg-gray-100')
   })
@@ -269,7 +269,7 @@ describe('OptionsPicker', () => {
   it('ignores clicks when read-only', async () => {
     const onSelect = show([bracket], {}, { readOnly: true })
 
-    const radio = screen.getByRole('radio', { name: '10 · Rush' }) as HTMLInputElement
+    const radio = screen.getByRole<HTMLInputElement>('radio', { name: '10 · Rush' })
     await userEvent.click(radio.closest('label') as HTMLElement)
 
     expect(radio.disabled).toBe(true)

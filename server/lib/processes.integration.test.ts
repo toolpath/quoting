@@ -130,10 +130,10 @@ describe('the default process, on Postgres', () => {
   })
 
   it('refuses a material deleted since it was checked by its key, saving nothing', async () => {
-    const [material] = (await dataSource.query(
+    const [material] = await dataSource.query<Array<{ id: string }>>(
       `INSERT INTO "materials" ("workspaceId", "name", "family") VALUES ($1, '6061', 'N') RETURNING "id"`,
       [WORKSPACE],
-    )) as Array<{ id: string }>
+    )
     await dataSource.query(`DELETE FROM "materials" WHERE "id" = $1`, [material!.id])
     const before = await count(WORKSPACE)
     expect(
@@ -176,10 +176,10 @@ describe('a workspace’s most processes, on Postgres', () => {
     // It waits on that lock rather than counting past the uncommitted row.
     await vi.waitFor(
       async () => {
-        const [{ n }] = (await dataSource.query(
+        const [{ n }] = await dataSource.query<[{ n: string }]>(
           `SELECT count(*) AS "n" FROM pg_stat_activity WHERE "datname" = $1 AND "wait_event_type" = 'Lock'`,
           [TEST_DATABASE],
-        )) as [{ n: string }]
+        )
         if (!settled && Number(n) === 0) {
           throw new Error('Not waiting yet.')
         }

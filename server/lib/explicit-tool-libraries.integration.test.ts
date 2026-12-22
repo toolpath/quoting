@@ -155,16 +155,16 @@ describe('a live library’s name', () => {
     )
     expect(results.filter((result) => result === 'duplicate_name')).toHaveLength(1)
     const [kept] = results.filter((result): result is Summary => typeof result !== 'string')
-    const rows = (await dataSource.query(
+    const rows = await dataSource.query<Array<{ id: string }>>(
       `SELECT "id" FROM "explicit_tool_libraries" WHERE "workspaceId" = $1 AND "name" = 'Raced'`,
       [WORKSPACE],
-    )) as Array<{ id: string }>
+    )
     expect(rows).toEqual([{ id: kept!.id }])
     // The refused library's file was taken back: only the kept one's is in the store.
-    const keys = (await dataSource.query(
+    const keys = await dataSource.query<Array<{ s3Key: string }>>(
       `SELECT "s3Key" FROM "explicit_tool_library_versions" WHERE "libraryId" = $1`,
       [kept!.id],
-    )) as Array<{ s3Key: string }>
+    )
     expect(keys).toHaveLength(1)
     expect(await files.exists(keys[0]!.s3Key)).toBe(true)
   })

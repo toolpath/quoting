@@ -40,6 +40,7 @@ import { movePart } from '../quotes/quote-status'
 import { Timeline } from '../quotes/timeline'
 import type { PlanPageHandle } from './plan-page-bridge'
 import { cssColor, LOCKED } from './plan-tree'
+import { shownReach } from '../viewer/part-paint'
 import { markerLook } from '../viewer/tilt-reach'
 import { library, machine } from '../profiles/test-support'
 import { clearPlanEdits, readPlanEdits, writePlanEdits } from './plan-edits-storage'
@@ -63,6 +64,8 @@ type PartViewerProps = ComponentProps<typeof PartViewer>
 
 const up = { x: 0, y: 0, z: 1 }
 const side = { x: 1, y: 0, z: 0 }
+/** A way none of the part's directions is: a new setup picked so waits for Add setup (D-90). */
+const tilted = { x: 0, y: 0.6, z: 0.8 }
 
 const MODEL = {
   partId: 'engine-part',
@@ -500,6 +503,8 @@ const viewShown = () =>
   ['Selected', 'Directions', 'Rules', 'Not Machined'].find(
     (label) => viewItem(label)?.getAttribute('aria-pressed') === 'true',
   ) ?? null
+/** Why the toolbar's Arrows is greyed with no setup or frame open to draw but under Directions. */
+const NO_ARROWS = 'No setup or frame open: open one, or view by Directions'
 /** Choose a view on the toggle, unless it is the one shown: a two-way toggle flips on any press. */
 const chooseView = (label: string) => {
   if (viewShown() !== label) {
@@ -854,6 +859,19 @@ const openIgnoreTray = () =>
 /** The right column's footer button by name: Confirm, Create feature, Save, Leave 3 to Toolpath… */
 const footerButton = (name: string | RegExp) => screen.getByRole('button', { name })
 /**
+ * Add setup's Confirm, in the new setup's box: the setup it adds opens on its card, to be worked on
+ * (D-54, D-87), the picking over.
+ */
+const addSetupAndOpen = (name = 'Setup 1') => {
+  const box = () => within(screen.getByRole('region', { name: `${name} details` }))
+  fireEvent.click(box().getByRole('button', { name: 'Add setup' }))
+  expect(box().queryByRole('button', { name: 'Add setup' })).toBeNull()
+  expect(
+    within(planTree()).getByRole<HTMLInputElement>('radio', { name: `Make ${name} active` })
+      .checked,
+  ).toBe(true)
+}
+/**
  * Adopt the feature at a region into Folder 1, open: staged by a click, then Confirm, which closes
  * the card; opened again to go on from there.
  */
@@ -1194,17 +1212,37 @@ describe('the Results view', () => {
     await openPage({ stage: 'review', plan: PLAN_WITH_SIDE, count: 2, paintDefaults: true })
     expect(viewShown()).toBe('Selected')
     expect(viewer().arrows).toEqual([])
+    // The toolbar's Arrows, with nothing to draw, is greyed and says why (D-88).
+    expect(viewer().arrowsOff).toBe(NO_ARROWS)
     fireEvent.click(setupRow('Setup 2'))
     expect(viewer().arrows).toEqual([1])
+    expect(viewer().arrowsOff).toBeNull()
     // Closed: nothing open.
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(viewer().arrows).toEqual([])
     chooseView('Rules')
     expect(viewer().arrows).toEqual([])
+    expect(viewer().arrowsOff).toBe(NO_ARROWS)
     chooseView('Not Machined')
     expect(viewer().arrows).toEqual([])
+    expect(viewer().arrowsOff).toBe(NO_ARROWS)
     chooseView('Directions')
     expect(viewer().arrows).toEqual([0, 1])
+    expect(viewer().arrowsOff).toBeNull()
+  })
+
+  it('leaves Arrows ungreyed while the part’s report is not read: no view to choose, nothing hidden by one (D-88)', async () => {
+    stub.noModel = true
+    stub.plan = PLAN_WITH_SIDE
+    stub.server = draftOf()
+    stub.estimate = ESTIMATE
+    render(page(false, { ...PART, stage: 'review' }))
+    // The results are read: Toolpath's setups are listed, the part's report not yet.
+    await waitFor(() => expect(setupRow('Setup 2')).toBeInTheDocument())
+    expect(viewToggle()).toBeNull()
+    // No setup's way is known without the report: nothing to draw, and nothing for a view to hide.
+    expect(viewer().arrows).toEqual([])
+    expect(viewer().arrowsOff).toBeNull()
   })
 
   it('paints what Toolpath machines in its setup’s colour in full and ignored slate under Directions, Not machined red under DFM; the bar meters it', async () => {
@@ -3799,6 +3837,7 @@ describe('the model’s paint', () => {
       })
       expect(viewShown()).toBe('Selected')
       expect(viewer().arrows).toEqual([])
+      expect(viewer().arrowsOff).toBe(NO_ARROWS)
       // A row pointed at still bounces its arrow.
       const row = document.querySelector<HTMLElement>('[data-folder-row="f2"]')!
       fireEvent.pointerEnter(row)
@@ -3806,6 +3845,7 @@ describe('the model’s paint', () => {
       fireEvent.pointerLeave(row)
       openFolder()
       expect(viewer().arrows).toEqual([0])
+      expect(viewer().arrowsOff).toBeNull()
       // Closed: nothing open.
       fireEvent.click(
         within(screen.getByRole('region', { name: 'Folder 1 details' })).getByRole('button', {
@@ -3815,6 +3855,7 @@ describe('the model’s paint', () => {
       expect(viewer().arrows).toEqual([])
       chooseView('Directions')
       expect(viewer().arrows).toEqual([0, 1])
+      expect(viewer().arrowsOff).toBeNull()
       openFolder()
       expect(viewer().arrows).toEqual([0])
       fireEvent.pointerEnter(row)
@@ -3823,6 +3864,42 @@ describe('the model’s paint', () => {
       fireEvent.keyDown(window, { key: 'Escape' })
       chooseView('Selected')
       expect(viewer().arrows).toEqual([])
+    })
+
+    it('draws a selected feature’s way under Selected with nothing open, Arrows offered for it (D-88)', async () => {
+      await openPage({ count: 3, paintDefaults: true })
+      expect(viewShown()).toBe('Selected')
+      expect(viewer().arrows).toEqual([])
+      expect(viewer().arrowsOff).toBe(NO_ARROWS)
+      // The slot, read from +X: its way alone.
+      await clickPart(pick(4))
+      expect(featureHeading(/^Open pocket/)).toBeInTheDocument()
+      expect(viewer().arrows).toEqual([1])
+      expect(viewer().arrowsOff).toBeNull()
+      // Put down: nothing to draw again.
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(viewer().arrows).toEqual([])
+      expect(viewer().arrowsOff).toBe(NO_ARROWS)
+      // Picking a Z axis draws its own pick whatever Arrows says: it is left as it is.
+      fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+      expect(viewer().arrowsOff).toBeNull()
+    })
+
+    it('keeps Arrows greyed for a selected feature cut from a way with no arrow (D-88)', async () => {
+      stub.model = {
+        ...MODEL,
+        features: MODEL.features.map((feature) =>
+          feature.tag === 'slot'
+            ? { ...feature, machiningDirection: { x: 0, y: 1, z: 0 } }
+            : feature,
+        ),
+      }
+      await openPage({ count: 3, paintDefaults: true })
+      // The slot, now read from +Y, which is none of the part's directions.
+      await clickPart(pick(4))
+      expect(featureHeading(/^Open pocket/)).toBeInTheDocument()
+      expect(viewer().arrows).toEqual([])
+      expect(viewer().arrowsOff).toBe(NO_ARROWS)
     })
 
     it('stays off through Auto plan, its pins there once direction colours are pressed', async () => {
@@ -4735,6 +4812,43 @@ describe('the open folder', () => {
     expect(card.getByRole('button', { name: 'Adopt' })).toBeInTheDocument()
     await adoptAt(2)
     expect(within(folderCard()!).getByText('Setup · 1 feature')).toBeInTheDocument()
+  })
+
+  it('keeps the keys in the right column as a Confirm closes the card: on the prompt in its place (D-87)', async () => {
+    await openPage()
+    openFolder()
+    await clickPart(pick(2))
+    const confirm = footerButton('Confirm')
+    confirm.focus()
+    fireEvent.click(confirm)
+    expect(folderCard()).toBeNull()
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(screen.getByRole('region', { name: 'Feature' })).getByRole('heading', {
+          name: 'Feature',
+        }),
+      ),
+    )
+  })
+
+  it('leaves the focus where it is as a Confirm closes the card, where the footer did not hold it (D-87)', async () => {
+    await openPage()
+    openFolder()
+    await clickPart(pick(2))
+    // A control that outlives the card.
+    const row = within(planTree()).getByRole('radio', { name: 'Make Folder 1 active' })
+    row.focus()
+    expect(document.activeElement).toBe(row)
+    fireEvent.click(footerButton('Confirm'))
+    expect(folderCard()).toBeNull()
+    // The prompt is drawn, and the frame its focus would come in is past.
+    await act(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        }),
+    )
+    expect(document.activeElement).toBe(row)
   })
 
   it('stages an Adopt click, pins it on Confirm, and on the server only on Apply (D-13)', async () => {
@@ -7362,6 +7476,8 @@ describe('the feature section', () => {
     expect(hatchedOrange()).toEqual([])
     expect(orangeRegions()).toEqual([2])
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    // Save closes the card, as every Confirm does (D-87).
+    expect(folderCard()).toBeNull()
     await applyPlan()
     expect(foldersOf(stub.server)[0]?.features).toEqual([])
     expect(foldersOf(stub.server)[0]?.custom).toEqual([{ regions: [2], preparationId: 'prep-1' }])
@@ -8496,9 +8612,23 @@ describe('region plans: the folder card (click map)', () => {
     expect(hatchedOrange()).toEqual([])
     // Editing's footer is always live (D-32).
     fireEvent.click(footerButton('Save, removing the feature'))
+    // It closes the card, as every Confirm does (D-87).
+    expect(card()).toBeNull()
     await applyPlan()
     expect(foldersOf(stub.server)[0]?.features).toEqual([])
     expect(foldersOf(stub.server)[0]?.custom).toBeUndefined()
+  })
+
+  it('closes the card on a Save with no change, holding nothing (D-32, D-87)', async () => {
+    await openPage({ draft: draftOf(['c0ffee']), count: 3 })
+    openFolder()
+    mode('Create/Edit')
+    await clickPart(pick(2))
+    expect(box('Editing').getByText('Editing Pocket')).toBeInTheDocument()
+    fireEvent.click(footerButton('Save'))
+    expect(card()).toBeNull()
+    expect(featurePrompt()).toBeInTheDocument()
+    expectNothingHeld()
   })
 
   it('takes one feature staged in Adopt on into Create/Edit: selected, or held here opened for editing (D-73)', async () => {
@@ -8735,6 +8865,7 @@ describe('region plans: the folder card (click map)', () => {
     expect(box('Editing').getByText('Face loses 1 region')).toBeInTheDocument()
     expect(box('Editing').getByText('1 region stops being ignored')).toBeInTheDocument()
     fireEvent.click(footerButton('Save'))
+    expect(card()).toBeNull()
     await applyPlan()
     expect(foldersOf(stub.server)[0]?.features).toEqual([])
     expect(foldersOf(stub.server)[0]?.custom).toEqual([
@@ -8933,7 +9064,8 @@ describe('region plans: the folder card (click map)', () => {
       'aria-pressed',
       'false',
     )
-    expect(screen.queryByRole('button', { name: 'Stop picking' })).toBeNull()
+    // No Z axis being picked, in a box or a card.
+    expect(screen.queryByText('Click a face')).toBeNull()
     staged()
     fireEvent.click(within(planTree()).getByRole('button', { name: 'Actions for Ignore' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Clear ignored faces' }))
@@ -9027,7 +9159,7 @@ describe('region plans: the folder card (click map)', () => {
     )
   })
 
-  it('adds a folder from a face picked on the part, open with its folded line open (workflow 9, D-48, D-54)', async () => {
+  it('adds a setup at once from a face picked facing one of the part’s analyzed directions, its clicks then Selection Mode’s (workflow 9, D-48, D-90)', async () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
     // Nothing is selected or ready to confirm.
@@ -9035,41 +9167,245 @@ describe('region plans: the folder card (click map)', () => {
     expect(viewer().ownArrows).toEqual([])
     const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
     expect(aim().getByRole('button', { name: 'Add setup' })).toBeDisabled()
-    // The face lights up while its direction is staged, its way drawn at once.
+    // The setup added, its own card open, its clicks Selection Mode's.
     await clickPart(facePick(3, side))
-    expect(viewer().ownArrows).toMatchObject([{ direction: side }])
-    expect(viewer().pickedRegions).toEqual([3])
-    expect(aim().getByText('Perpendicular to Region 3')).toBeInTheDocument()
-    fireEvent.click(aim().getByRole('button', { name: 'Add setup' }))
-    expect(screen.queryByRole('button', { name: 'Stop picking' })).toBeNull()
-    // The setup added opens on its card.
-    expect(screen.getByRole('region', { name: 'Setup 1 details' })).toBeInTheDocument()
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    expect(aim().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe('live')
+    expect(aim().getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe('idle')
+    // Its Z row says the way it faces, and nothing more (Q15).
+    expect(
+      within(aim().getByRole('group', { name: 'Machine Z axis' })).getByText('+X'),
+    ).toBeInTheDocument()
     // Analyzed already: nothing is sent to Toolpath.
     expect(stub.asked).toEqual([])
     await applyPlan()
     expect(foldersOf(stub.server).map((setup) => setup.direction)).toEqual([up, side])
   })
 
+  it('opens the setup added on its card, not on a feature selected before (D-54)', async () => {
+    await openPage()
+    // Inspect: a click on the part selects its feature, which the right column shows.
+    await clickPart(pick(2))
+    expect(featureHeading(/Pocket/)).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    // −Y waits for Add setup: Toolpath has not analyzed it.
+    await clickPart(facePick(3, { x: 0, y: -1, z: 0 }))
+    addSetupAndOpen()
+    // Its card, the feature put down.
+    expect(screen.queryByRole('region', { name: 'Feature' })).toBeNull()
+    expect(viewer().selection ?? []).toEqual([])
+  })
+
   it('adds the setup 3 axis, with the workholding it starts with (D-54)', async () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
-    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
-    // Its process is chosen on its card once added: the box picks its Z axis alone.
-    expect(aim().queryByText('Process Type')).toBeNull()
     await clickPart(facePick(3, side))
-    fireEvent.click(aim().getByRole('button', { name: 'Add setup' }))
     await applyPlan()
     expect(foldersOf(stub.server)[1]).toMatchObject({ direction: side })
     expect(foldersOf(stub.server)[1]?.process).toBeUndefined()
     expect(stub.server?.setups[1]?.workholding).toBe('syntheticVise')
   })
 
-  it('takes back the folder and its process with one Undo (D-54)', async () => {
+  it('opens Add setup on the new setup’s whole card, its settings changed before its Z axis (D-90)', async () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
     const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    // Every setting of a setup's card, as the setup will be made: 3 axis, in a vise.
+    expect(aim().getByText('Process Type')).toBeInTheDocument()
+    expect(aim().getByRole('radio', { name: '3 axis' })).toHaveAttribute('aria-checked', 'true')
+    expect(aim().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('Vise')
+    // Its Machine Z axis takes the clicks; Selection Mode is there whole, waiting for it, dimmed
+    // and with nothing said (Q15).
+    expect(aim().getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe('live')
+    expect(aim().getByText('Click a face')).toBeInTheDocument()
+    expect(aim().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe(
+      'waiting',
+    )
+    expect(aim().queryByText('Pick the Machine Z axis first.')).toBeNull()
+    expect(aim().getByRole('button', { name: 'Add setup' })).toBeDisabled()
+    // A setting changes on the card, held there: nothing added till the axis is picked.
+    fireEvent.click(aim().getByRole('combobox', { name: 'Workholding' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'None' }))
+    expect(aim().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('None')
+    // Selection Mode, waiting, takes no click.
+    fireEvent.click(aim().getByRole('button', { name: 'Create/Edit' }))
+    expect(aim().getByRole('button', { name: 'Create/Edit' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    expect(aim().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe(
+      'waiting',
+    )
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('adds a new setup at once with the settings changed on its card before its Z axis, as one Undo step (D-90)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    fireEvent.click(aim().getByRole('combobox', { name: 'Workholding' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'None' }))
     await clickPart(facePick(3, side))
+    // Added with it, its own card open on it, its clicks Selection Mode's.
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    expect(aim().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('None')
+    expect(aim().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe('live')
+    fireEvent.click(undoButton())
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('adds a waiting pick by Add setup with the settings held on its card, as one Undo step, its card staying open (D-90)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    fireEvent.click(aim().getByRole('combobox', { name: 'Workholding' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'None' }))
+    // A hole along +X, analyzed: it waits, to be flipped first.
+    await clickPart(facePick(3, side, 'round'))
     fireEvent.click(aim().getByRole('button', { name: 'Add setup' }))
+    // Added with it, its card staying open on it to work on, its clicks Selection Mode's.
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    expect(aim().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('None')
+    expect(aim().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe('live')
+    expect(aim().getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe('idle')
+    // One step: the setup and the setting it was held with go together.
+    fireEvent.click(undoButton())
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(undoButton()).toBeDisabled()
+  })
+
+  describe('opens the new setup’s card, not a feature selected before Add setup (D-90)', () => {
+    const addFrom = async (pickAxis: () => Promise<void>) => {
+      await openPage()
+      await clickPart(pick(2))
+      expect(featureHeading(/^Pocket$/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+      await pickAxis()
+      const added = within(screen.getByRole('region', { name: 'Setup 1 details' }))
+      expect(added.getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe(
+        'live',
+      )
+      expect(screen.queryByRole('button', { name: '‹ Setup 1' })).toBeNull()
+    }
+
+    it('added at once, by a flat face', async () => {
+      await addFrom(() => clickPart(facePick(3, side)))
+    })
+
+    it('added by Add setup, a hole waiting for it', async () => {
+      await addFrom(async () => {
+        await clickPart(facePick(3, side, 'round'))
+        fireEvent.click(
+          within(screen.getByRole('region', { name: 'Setup 1 details' })).getByRole('button', {
+            name: 'Add setup',
+          }),
+        )
+      })
+    })
+  })
+
+  it('reads a pick another setup faces with the settings held on the card (D-52, D-90)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    // Held in no workholding, it joins no group Folder 1 is in: +Z is its to take.
+    fireEvent.click(aim().getByRole('combobox', { name: 'Workholding' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'None' }))
+    await clickPart(facePick(3, up))
+    expect(
+      within(planTree()).getByRole('radio', { name: 'Make Setup 1 active' }),
+    ).toBeInTheDocument()
+    await applyPlan()
+    expect(foldersOf(stub.server).map((setup) => setup.direction)).toEqual([up, up])
+  })
+
+  it('starts each new setup’s card from the setup above, a card closed by Escape or ✕ keeping nothing held', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    fireEvent.click(aim().getByRole('combobox', { name: 'Workholding' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'None' }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'Setup 1 details' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    expect(aim().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('Vise')
+    // Its ✕ drops what was held too.
+    fireEvent.click(aim().getByRole('combobox', { name: 'Workholding' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'None' }))
+    fireEvent.click(aim().getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('region', { name: 'Setup 1 details' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    expect(aim().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('Vise')
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('holds a pick facing none of the part’s directions for Add setup, which adds it with the settings held, as one Undo step, its card staying open (D-49, D-90)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    fireEvent.click(aim().getByRole('combobox', { name: 'Workholding' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'None' }))
+    // The face lights up while its direction is staged, its way drawn at once; nothing added.
+    await clickPart(facePick(3, tilted))
+    expect(viewer().ownArrows).toMatchObject([{ direction: tilted }])
+    expect(viewer().pickedRegions).toEqual([3])
+    expect(aim().getByText('Perpendicular to Region 3')).toBeInTheDocument()
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(stub.asked).toEqual([])
+    fireEvent.click(aim().getByRole('button', { name: 'Add setup' }))
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(stub.asked).toEqual([tilted])
+    // Its card goes on, Toolpath analyzing the way it faces, with the setting held.
+    expect(aim().getByText(/^Analyzing .+…$/)).toBeInTheDocument()
+    expect(aim().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('None')
+    // One step: the setup and the setting it was held with go together.
+    fireEvent.click(undoButton())
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('holds a flat face along a direction Toolpath has not analyzed yet for Add setup, as a hole’s (D-56, D-90)', async () => {
+    const down = { x: 0, y: -1, z: 0 }
+    // Toolpath detected −Y and has not analyzed it: a click is no ask for its analysis.
+    stub.model = { ...MODEL, discoveredDirections: [up, side, down] } as typeof MODEL
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    await clickPart(facePick(3, down))
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(aim().getByText('Perpendicular to Region 3')).toBeInTheDocument()
+    expect(undoButton()).toBeDisabled()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(stub.asked).toEqual([])
+    // Selection Mode pressed adds it, its card going on there, live.
+    fireEvent.click(aim().getByRole('group', { name: 'Selection Mode' }))
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(stub.asked).toEqual([down])
+  })
+
+  it('takes back the folder and its process with one Undo (D-54)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    await clickPart(facePick(3, side))
     fireEvent.click(undoButton())
     expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
     expect(undoButton()).toBeDisabled()
@@ -9113,7 +9449,8 @@ describe('region plans: the folder card (click map)', () => {
     const drawn = document.createElement('span')
     drawn.style.color = cssColor(color)
     expect(box.querySelector<SVGElement>('header svg')?.style.color).toBe(drawn.style.color)
-    fireEvent.click(within(box).getByRole('button', { name: 'Add setup' }))
+    // −Y waits: Selection Mode pressed adds it, its card going on.
+    fireEvent.click(within(box).getByRole('group', { name: 'Selection Mode' }))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     // The colour it was shown in is its own: nothing picked, nothing kept for it.
     expect(stub.rowColorSaves).toEqual([])
@@ -9140,7 +9477,7 @@ describe('region plans: the folder card (click map)', () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Show the Not machined list' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
-    await clickPart(facePick(3, side))
+    await clickPart(facePick(3, tilted))
     showPart(shown.part, true)
     expect(screen.queryByRole('region', { name: 'Setup 1 details' })).toBeNull()
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -9151,12 +9488,8 @@ describe('region plans: the folder card (click map)', () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
     const near = { x: Math.cos(0.001), y: Math.sin(0.001), z: 0 }
+    // Read as +X, analyzed: added at once.
     await clickPart(facePick(3, near))
-    fireEvent.click(
-      within(screen.getByRole('region', { name: 'Setup 1 details' })).getByRole('button', {
-        name: 'Add setup',
-      }),
-    )
     await applyPlan()
     expect(foldersOf(stub.server).map((setup) => setup.direction)).toEqual([up, side])
   })
@@ -9175,6 +9508,26 @@ describe('region plans: the folder card (click map)', () => {
     expect(viewer().ownArrows).toMatchObject([{ direction: { x: 1, y: 0, z: 0 } }])
   })
 
+  it('holds a hole picked along one of the part’s directions for Add setup, Flip offered first (D-51, D-90)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    // +X is the part's, but a hole is read from the end facing the camera: it waits, to be flipped.
+    await clickPart(facePick(3, side, 'round'))
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(aim().getByText('Aligned with Region 3')).toBeInTheDocument()
+    fireEvent.click(aim().getByRole('button', { name: 'Flip' }))
+    fireEvent.click(aim().getByRole('button', { name: 'Add setup' }))
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(stub.asked).toEqual([{ x: -1, y: 0, z: 0 }])
+    // Its card stays open on it, Toolpath analyzing −X.
+    expect(aim().getByText('Analyzing −X…')).toBeInTheDocument()
+  })
+
   it('says which folder faces a picked direction already, and opens it (D-52)', async () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
@@ -9184,15 +9537,76 @@ describe('region plans: the folder card (click map)', () => {
     expect(aim().getByRole('status')).toHaveTextContent(/^Folder 1 already faces this way\.$/)
     expect(aim().getByRole('button', { name: 'Add setup' })).toBeDisabled()
     fireEvent.click(aim().getByRole('button', { name: 'Open Folder 1' }))
-    expect(screen.queryByRole('button', { name: 'Stop picking' })).toBeNull()
+    // No Z axis being picked, in a box or a card.
+    expect(screen.queryByText('Click a face')).toBeNull()
     expect(card()).toBeInTheDocument()
+  })
+
+  it('holds a pick another folder faces when Selection Mode is pressed, Discard live to drop it (D-34)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    await clickPart(facePick(3, up))
+    fireEvent.click(aim().getByRole('group', { name: 'Selection Mode' }))
+    expect(aim().getByText('Confirm or Discard first.')).toBeInTheDocument()
+    expect(aim().getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe('live')
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    // The nudge points at a footer it can be answered in: Add setup can't take the pick, Discard can.
+    expect(aim().getByRole('button', { name: 'Add setup' })).toBeDisabled()
+    const discard = aim().getByRole('button', { name: 'Discard' })
+    expect(discard).not.toBeDisabled()
+    fireEvent.mouseEnter(discard.closest('[data-trigger]')!)
+    expect(
+      await screen.findByText('Drop what is staged here; the plan stays as it was.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Nothing is staged.')).toBeNull()
+    fireEvent.click(discard)
+    expect(aim().getByText('Click a face')).toBeInTheDocument()
+    expect(aim().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe(
+      'waiting',
+    )
+  })
+
+  it('adds a waiting pick by Create/Edit pressed, its clicks then in Create/Edit (D-90)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    // A hole along +X, analyzed: it waits, to be flipped first.
+    await clickPart(facePick(3, side, 'round'))
+    fireEvent.click(aim().getByRole('button', { name: 'Create/Edit' }))
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    expect(aim().getByRole('button', { name: 'Create/Edit' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('adds a waiting pick by Keep both pressed, On overlap changed too (D-90)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    await clickPart(facePick(3, side, 'round'))
+    expect(aim().getByRole('button', { name: 'Keep both' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    fireEvent.click(aim().getByRole('button', { name: 'Keep both' }))
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    expect(aim().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe('live')
+    expect(aim().getByRole('button', { name: 'Keep both' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('asks for a flat or round face where the one clicked has no axis, keeping a pick (D-48)', async () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
     const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
-    await clickPart(facePick(3, side))
+    await clickPart(facePick(3, tilted))
     await clickPart(facePick(4, null))
     expect(aim().getByText('Pick a flat face or a round one.')).toBeInTheDocument()
     expect(aim().getByText('Perpendicular to Region 3')).toBeInTheDocument()
@@ -9201,7 +9615,6 @@ describe('region plans: the folder card (click map)', () => {
   it('adds a folder facing a direction Toolpath never detected, and asks for it on Confirm (D-49)', async () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
-    const tilted = { x: 0, y: 0.6, z: 0.8 }
     await clickPart(facePick(3, tilted))
     expect(stub.asked).toEqual([])
     fireEvent.click(
@@ -9227,6 +9640,10 @@ describe('region plans: the folder card (click map)', () => {
     expect(box.querySelector<SVGElement>('header svg')?.style.color).toBe('rgb(0, 0, 3)')
     fireEvent.click(within(box).getByRole('button', { name: 'Add setup' }))
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    // Its card stays open on it, Toolpath analyzing −Y.
+    expect(
+      within(screen.getByRole('region', { name: 'Setup 1 details' })).getByText('Analyzing −Y…'),
+    ).toBeInTheDocument()
     // −Y, the part's third direction, its own third colour, through the analysis that follows.
     expect(treeGlyphColor('Setup 1')).toBe('rgb(0, 0, 3)')
     expect(viewer().arrowColors).toContainEqual({ direction: down, color: 3 })
@@ -9238,9 +9655,10 @@ describe('region plans: the folder card (click map)', () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
     await clickPart(facePick(3, down))
+    // Not analyzed, it waits: Selection Mode pressed adds it, its card going on (D-90).
     fireEvent.click(
-      within(screen.getByRole('region', { name: 'Setup 1 details' })).getByRole('button', {
-        name: 'Add setup',
+      within(screen.getByRole('region', { name: 'Setup 1 details' })).getByRole('group', {
+        name: 'Selection Mode',
       }),
     )
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -9270,7 +9688,8 @@ describe('region plans: the folder card (click map)', () => {
       await openPage()
       fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
       await clickPart(facePick(3, down))
-      fireEvent.click(added().getByRole('button', { name: 'Add setup' }))
+      // Not analyzed, −Y waits: Selection Mode pressed adds it, its card going on (D-90).
+      fireEvent.click(added().getByRole('group', { name: 'Selection Mode' }))
       await tick()
     }
 
@@ -9285,6 +9704,24 @@ describe('region plans: the folder card (click map)', () => {
       expect(added().getByRole('button', { name: 'Retry analysis' })).toBeInTheDocument()
       // Its settings stay above, to turn it to another way.
       expect(added().getByText('Part side facing up')).toBeInTheDocument()
+    })
+
+    it('turns to another way picked on the part, its card back to its tools', async () => {
+      await addRefused()
+      fireEvent.click(added().getByRole('button', { name: 'Pick on part' }))
+      await clickPart(facePick(4, side))
+      // The pick's own footer, in place of Delete setup and Retry analysis.
+      expect(added().queryByRole('button', { name: 'Retry analysis' })).toBeNull()
+      expect(footerButton('Set orientation')).not.toBeDisabled()
+      fireEvent.click(footerButton('Set orientation'))
+      expect(added().getByText('+X')).toBeInTheDocument()
+      expect(screen.queryByText('Toolpath could not analyze this direction')).toBeNull()
+      expect(added().getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe(
+        'idle',
+      )
+      expect(added().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe(
+        'live',
+      )
     })
 
     it('says so on its tree row, in place of its empty line', async () => {
@@ -9328,7 +9765,8 @@ describe('region plans: the folder card (click map)', () => {
       await openPage()
       fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
       await clickPart(facePick(3, down))
-      fireEvent.click(added().getByRole('button', { name: 'Add setup' }))
+      // Not analyzed, −Y waits: Selection Mode pressed adds it, its card going on (D-90).
+      fireEvent.click(added().getByRole('group', { name: 'Selection Mode' }))
       await tick()
     }
     const readsFailed = () =>
@@ -9476,7 +9914,6 @@ describe('region plans: the folder card (click map)', () => {
   it('says a folder faces the way already for a face a hair off its direction, one the part lacks (D-52)', async () => {
     // Folder 2 faces a direction the part does not have yet — added, its analysis to come — so a
     // pick can only snap to it by the folders, never by the part's arrows.
-    const tilted = { x: 0, y: 0.6, z: 0.8 }
     const withTilted = {
       ...draftOf(),
       ...planOfFolders([
@@ -9500,13 +9937,59 @@ describe('region plans: the folder card (click map)', () => {
     expect(aim.getByRole('button', { name: 'Add setup' })).toBeDisabled()
   })
 
+  it.each([
+    ['turned', side, '+X'],
+    ['picked the way it already faces', up, '+Z'],
+  ])(
+    'opens a setup %s on its card, not under a feature selected while its Z axis was picked (D-91)',
+    async (_, direction, shown) => {
+      await openPage()
+      openFolder()
+      await adoptAt(2)
+      fireEvent.click(within(card()!).getByRole('button', { name: 'Pick on part' }))
+      // Nothing picked yet: a feature's row still selects it, its box held back by the picking.
+      const row = within(planTree())
+        .getAllByRole('button', { name: 'Pocket' })
+        .find((each) => each.hasAttribute('data-tree-row'))!
+      fireEvent.click(row)
+      expect(row).toHaveAttribute('aria-pressed', 'true')
+      await clickPart(facePick(3, direction))
+      fireEvent.click(footerButton('Set orientation'))
+      expect(screen.queryByRole('region', { name: 'Feature' })).toBeNull()
+      expect(within(card()!).getByText(shown)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Set orientation' })).toBeNull()
+    },
+  )
+
+  it('turns a setup to the side picked again, staying open on its card, one Undo taking it back (D-54, D-87)', async () => {
+    await openPage()
+    openFolder()
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(3, side))
+    fireEvent.click(footerButton('Set orientation'))
+    // Unlike every other Confirm, the card stays open, the picking over.
+    expect(card()).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Set orientation' })).toBeNull()
+    expect(screen.queryByText(/^Click the part or a row/)).toBeNull()
+    const z = () => within(within(card()!).getByText('Machine Z axis').closest('section')!)
+    expect(z().getByText('+X')).toBeInTheDocument()
+    fireEvent.click(undoButton())
+    expect(z().getByText('+Z')).toBeInTheDocument()
+    fireEvent.click(redoButton())
+    await applyPlan()
+    expect(foldersOf(stub.server)[0]?.direction).toEqual(side)
+  })
+
   it('holds a setup’s orientation being picked while something is staged, as the leave rule does (D-34)', async () => {
     await openPage({ count: 3 })
     openFolder()
     mode('Create/Edit')
     await clickPart(pick(2))
     fireEvent.click(screen.getByRole('button', { name: 'Pick on part' }))
-    expect(screen.queryByRole('button', { name: 'Stop picking' })).toBeNull()
+    // Its Z axis is not picked: its section stays idle, Selection Mode's work in view.
+    expect(
+      within(card()!).getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget'],
+    ).toBe('idle')
     expect(screen.getByText('Confirm or Discard first.')).toBeInTheDocument()
     expect(box('Create/Edit').getByText('1 region selected')).toBeInTheDocument()
   })
@@ -9520,9 +10003,10 @@ describe('region plans: the folder card (click map)', () => {
     mode('Create/Edit')
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
     await clickPart(facePick(3, down))
+    // Not analyzed, it waits: Selection Mode pressed adds it, its card going on (D-90).
     fireEvent.click(
-      within(screen.getByRole('region', { name: 'Setup 1 details' })).getByRole('button', {
-        name: 'Add setup',
+      within(screen.getByRole('region', { name: 'Setup 1 details' })).getByRole('group', {
+        name: 'Selection Mode',
       }),
     )
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -9554,35 +10038,411 @@ describe('region plans: the folder card (click map)', () => {
     await openPage({ count: 3 })
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
     await clickPart(facePick(3, down))
+    // Not analyzed, it waits: Selection Mode pressed adds it, its card going on (D-90).
     fireEvent.click(
-      within(screen.getByRole('region', { name: 'Setup 1 details' })).getByRole('button', {
-        name: 'Add setup',
+      within(screen.getByRole('region', { name: 'Setup 1 details' })).getByRole('group', {
+        name: 'Selection Mode',
       }),
     )
     const setup = within((await screen.findByText('Machine Z axis')).closest('section')!)
     expect(setup.getByText('−Y')).toBeInTheDocument()
+    // Flip keeps its own click in the idle Machine Z axis section: flipped at once, not picked.
+    expect(setup.getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe('idle')
     fireEvent.click(setup.getByRole('button', { name: 'Flip' }))
     expect(await setup.findByText('+Y')).toBeInTheDocument()
     expect(screen.getByText('Analyzing +Y…')).toBeInTheDocument()
+    expect(setup.getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe('idle')
+  })
+
+  it('outlines the section a click on the part works in, one at a time, all in the one card (D-89)', async () => {
+    const down = { x: 0, y: -1, z: 0 }
+    stub.model = { ...MODEL, discoveredDirections: [up, side, down] } as typeof MODEL
+    await openPage()
+    openFolder()
+    const folder = () => within(screen.getByRole('region', { name: 'Folder 1 details' }))
+    const target = (name: string) => folder().getByRole('group', { name }).dataset['clickTarget']
+    // Opened, its features are clicked for: Selection Mode live, its Z axis not.
+    expect(target('Selection Mode')).toBe('live')
+    expect(target('Machine Z axis')).toBe('idle')
+    // Its Z axis section pressed: picked in the same card, its settings still there.
+    fireEvent.click(folder().getByText('Machine Z axis'))
+    expect(target('Machine Z axis')).toBe('live')
+    expect(target('Selection Mode')).toBe('idle')
+    // The axis it has now stays in view, by its direction alone, until a face is picked.
+    const zAxis = () => within(folder().getByRole('group', { name: 'Machine Z axis' }))
+    expect(zAxis().getByText('+Z')).toBeInTheDocument()
+    expect(zAxis().queryByText(/Click a face/)).toBeNull()
+    expect(folder().getByRole('combobox', { name: 'Workholding' })).toBeInTheDocument()
+    expect(footerButton('Set orientation')).toBeDisabled()
+    expect(folder().getByRole('button', { name: 'Discard' })).toBeDisabled()
+    // Create/Edit pressed with nothing picked: the picking stops, the clicks go to Create/Edit.
+    fireEvent.click(folder().getByRole('button', { name: 'Create/Edit' }))
+    expect(target('Selection Mode')).toBe('live')
+    expect(target('Machine Z axis')).toBe('idle')
+    expect(folder().getByRole('button', { name: 'Create/Edit' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(folder().getByText('+Z')).toBeInTheDocument()
+    // A face picked, then Adopt pressed: the pick holds, as staged work (D-34), never made by it.
+    fireEvent.click(folder().getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(3, down))
+    expect(zAxis().getByText('Perpendicular to Region 3')).toBeInTheDocument()
+    fireEvent.click(folder().getByRole('button', { name: 'Adopt' }))
+    expect(target('Machine Z axis')).toBe('live')
+    expect(folder().getByText('Confirm or Discard first.')).toBeInTheDocument()
+    expect(folder().getByRole('button', { name: 'Create/Edit' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(stub.asked).toEqual([])
+    // Its own Confirm makes it, the card staying open on the setup, as every Z axis Confirm's
+    // does (D-91); the picking ends.
+    fireEvent.click(footerButton('Set orientation'))
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Folder 1 active' })
+        .checked,
+    ).toBe(true)
+    expect(target('Machine Z axis')).toBe('idle')
+    expect(folder().getByText('−Y')).toBeInTheDocument()
+    // A way not analyzed yet: Toolpath reads it in Selection Mode's place (D-56).
+    expect(folder().getByText('Analyzing −Y…')).toBeInTheDocument()
+  })
+
+  it('turns a setup to another way picked on the part while Toolpath analyzes the one it faces', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    await clickPart(facePick(3, { x: 0, y: -1, z: 0 }))
+    const setup = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    fireEvent.click(setup().getByRole('button', { name: 'Add setup' }))
+    expect(await setup().findByText('Analyzing −Y…')).toBeInTheDocument()
+    fireEvent.click(setup().getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(4, side))
+    // −Y still analyzed under the pick, whose footer is there all the same.
+    expect(setup().getByText('Analyzing −Y…')).toBeInTheDocument()
+    expect(footerButton('Set orientation')).not.toBeDisabled()
+    fireEvent.click(footerButton('Set orientation'))
+    expect(setup().getByText('+X')).toBeInTheDocument()
+    expect(setup().queryByText(/^Analyzing/)).toBeNull()
+    expect(setup().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe(
+      'live',
+    )
+  })
+
+  it('holds Selection mode’s switch pressed by Space while a setup’s Z axis picked again is held, as a click', async () => {
+    await openPage()
+    openFolder()
+    const folder = () => within(screen.getByRole('region', { name: 'Folder 1 details' }))
+    fireEvent.click(folder().getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(3, side))
+    const toggle = () => folder().getByRole('switch', { name: 'Selection mode' })
+    const was = toggle().getAttribute('aria-checked')
+    fireEvent.keyDown(toggle(), { key: ' ' })
+    expect(folder().getByText('Confirm or Discard first.')).toBeInTheDocument()
+    expect(toggle()).toHaveAttribute('aria-checked', was!)
+    // Nothing picked: Space stops the picking and turns the switch, as a click would.
+    fireEvent.click(folder().getByRole('button', { name: 'Discard' }))
+    fireEvent.keyDown(toggle(), { key: ' ' })
+    expect(toggle()).not.toHaveAttribute('aria-checked', was!)
+    expect(folder().getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe(
+      'idle',
+    )
+  })
+
+  it.each(['mouse', 'keyboard'] as const)(
+    'opens On overlap’s help by %s while a setup’s Z axis is picked again, the pick neither held up nor ended',
+    async (by) => {
+      const user = userEvent.setup()
+      await openPage()
+      openFolder()
+      const folder = () => within(screen.getByRole('region', { name: 'Folder 1 details' }))
+      const zAxis = () => folder().getByRole('group', { name: 'Machine Z axis' })
+      const press = async (element: HTMLElement) => {
+        if (by === 'mouse') {
+          await user.click(element)
+        } else {
+          act(() => element.focus())
+          await user.keyboard('{Enter}')
+        }
+      }
+      const openHelp = async () => {
+        await press(folder().getByRole('button', { name: 'About On overlap' }))
+        const help = within(await screen.findByRole('dialog', { name: 'About On overlap' }))
+        // Opened by a key, it takes the focus a frame later: a key pressed before then would have
+        // the focus moved from under it, back to the link.
+        if (by === 'keyboard') {
+          await waitFor(() =>
+            expect(document.activeElement).toBe(help.getByRole('link', { name: 'Learn more' })),
+          )
+        }
+        return help
+      }
+      fireEvent.click(folder().getByRole('button', { name: 'Pick on part' }))
+      // Nothing picked: its button and its link leave the picking on.
+      const link = (await openHelp()).getByRole('link', { name: 'Learn more' })
+      const followed = vi.fn((event: Event) => event.preventDefault())
+      link.addEventListener('click', followed)
+      await press(link)
+      expect(followed).toHaveBeenCalledOnce()
+      expect(zAxis().dataset['clickTarget']).toBe('live')
+      await press(folder().getByRole('button', { name: 'About On overlap' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'About On overlap' })).toBeNull(),
+      )
+      // A face picked: they open it still, and the pick is not nudged.
+      await clickPart(facePick(3, side))
+      const again = (await openHelp()).getByRole('link', { name: 'Learn more' })
+      again.addEventListener('click', followed)
+      await press(again)
+      expect(followed).toHaveBeenCalledTimes(2)
+      expect(folder().queryByText('Confirm or Discard first.')).toBeNull()
+      expect(zAxis().dataset['clickTarget']).toBe('live')
+      expect(within(zAxis()).getByText('Perpendicular to Region 3')).toBeInTheDocument()
+    },
+  )
+
+  it('stops picking a setup’s Z axis again as the part moves to Review Plan, nothing left blank', async () => {
+    await openPage()
+    openFolder()
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Folder 1 details' })).getByRole('button', {
+        name: 'Pick on part',
+      }),
+    )
+    atStage('review')
+    atStage('setup')
+    // Plan Part opens on the part's details (D-28), and a face clicked picks nothing.
+    expect(partDetails()).toBeInTheDocument()
+    await clickPart(facePick(3, side))
+    expect(screen.queryByText('Perpendicular to Region 3')).toBeNull()
+  })
+
+  it('keeps Discard live while a setup’s Z axis picked again is one another setup faces, and it drops only the pick', async () => {
+    // Folder 2 along +X, held as Folder 1 is: +X is its alone.
+    await openPage({
+      draft: {
+        ...draftOf(),
+        ...planOfFolders([
+          ...foldersOf(draftOf()),
+          {
+            id: 'f2',
+            name: 'Folder 2',
+            direction: side,
+            features: [],
+            groups: [],
+            workholding: 'syntheticVise',
+          },
+        ]),
+      },
+    })
+    openFolder()
+    const folder = () => within(screen.getByRole('region', { name: 'Folder 1 details' }))
+    fireEvent.click(folder().getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(3, side))
+    expect(folder().getByText('Folder 2 already faces this way.')).toBeInTheDocument()
+    // The card's ✕ waits on the pick (D-34): Confirm can't take it, but Discard can drop it.
+    fireEvent.click(folder().getByRole('button', { name: 'Close' }))
+    expect(folder().getByText('Confirm or Discard first.')).toBeInTheDocument()
+    expect(footerButton('Set orientation')).toBeDisabled()
+    const discard = () => folder().getByRole('button', { name: 'Discard' })
+    expect(discard()).not.toBeDisabled()
+    // Its tooltip says what it drops, not that nothing is staged.
+    fireEvent.mouseEnter(discard().closest('[data-trigger]')!)
+    expect(
+      await screen.findByText('Drop what is staged here; the plan stays as it was.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Nothing is staged.')).toBeNull()
+    fireEvent.click(discard())
+    // The pick goes; the picking stays, the axis it has back in view.
+    expect(folder().getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe(
+      'live',
+    )
+    expect(
+      within(folder().getByRole('group', { name: 'Machine Z axis' })).getByText('+Z'),
+    ).toBeInTheDocument()
+    expect(discard()).toBeDisabled()
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('ends picking quietly when a setup’s Machine Z axis is picked again the way it faces (D-91)', async () => {
+    await openPage()
+    openFolder()
+    const folder = () => within(screen.getByRole('region', { name: 'Folder 1 details' }))
+    fireEvent.click(folder().getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(3, up))
+    expect(footerButton('Set orientation')).not.toBeDisabled()
+    fireEvent.click(footerButton('Set orientation'))
+    // Nothing to change: the card stays open, its clicks back in Selection Mode, nothing edited or
+    // asked.
+    expect(undoButton()).toBeDisabled()
+    expect(stub.asked).toEqual([])
+    expect(folder().getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe(
+      'idle',
+    )
+    expect(folder().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe(
+      'live',
+    )
+    expect(folder().getByText('+Z')).toBeInTheDocument()
+  })
+
+  it('takes a pick a hair off the way a setup already faces as that way, nothing changed (D-91)', async () => {
+    // A way of its own, none of the part's directions, so the pick is not snapped to one of them.
+    const tilted = { x: 0.6, y: 0, z: 0.8 }
+    const drawn = draftOf()
+    await openPage({
+      draft: { ...drawn, setups: [{ ...drawn.setups[0]!, direction: tilted }] },
+    })
+    openFolder()
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(3, { x: 0.6000001, y: 0, z: 0.7999999 }))
+    fireEvent.click(footerButton('Set orientation'))
+    expect(
+      within(card()!).getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget'],
+    ).toBe('idle')
+    expect(undoButton()).toBeDisabled()
+    expect(stub.asked).toEqual([])
+  })
+
+  describe('a setup’s Z axis picked again in its card', () => {
+    const folder = () => within(card()!)
+    const zAxis = () => folder().getByRole('group', { name: 'Machine Z axis' })
+    const dot = () => zAxis().querySelector<HTMLElement>('dl span[aria-hidden]')!
+    /** Folder 1's card, its Pick on part pressed. */
+    const startPicking = async (options?: OpenPageOptions) => {
+      await openPage(options)
+      openFolder()
+      fireEvent.click(folder().getByRole('button', { name: 'Pick on part' }))
+      expect(zAxis().dataset['clickTarget']).toBe('live')
+    }
+
+    it('backs out with Escape one step at a time: the pick, then the picking, the card staying (D-43)', async () => {
+      await startPicking()
+      await clickPart(facePick(3, side))
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(zAxis().dataset['clickTarget']).toBe('live')
+      expect(within(zAxis()).getByText('+Z')).toBeInTheDocument()
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(zAxis().dataset['clickTarget']).toBe('idle')
+      expect(undoButton()).toBeDisabled()
+    })
+
+    it('closes by its ✕ with nothing picked, the picking ended with it', async () => {
+      await startPicking()
+      fireEvent.click(folder().getByRole('button', { name: 'Close' }))
+      expect(card()).toBeNull()
+      openFolder()
+      expect(zAxis().dataset['clickTarget']).toBe('idle')
+      expect(folder().queryByRole('button', { name: 'Set orientation' })).toBeNull()
+    })
+
+    it('flips the way picked, and Set orientation takes it flipped (D-51)', async () => {
+      await startPicking()
+      await clickPart(facePick(3, side))
+      fireEvent.click(within(zAxis()).getByRole('button', { name: 'Flip' }))
+      expect(within(zAxis()).getByText('Perpendicular to Region 3, flipped')).toBeInTheDocument()
+      expect(viewer().ownArrows).toMatchObject([{ direction: { x: -1, y: 0, z: 0 } }])
+      fireEvent.click(footerButton('Set orientation'))
+      expect(within(zAxis()).getByText('−X')).toBeInTheDocument()
+    })
+
+    it('opens the setup that faces the way picked already, the picking ended (D-52)', async () => {
+      // Folder 2 along +X, held as Folder 1 is: +X is its alone.
+      const drawn = twoFolders()
+      await startPicking({
+        draft: {
+          ...drawn,
+          setups: drawn.setups.map((setup) => ({
+            ...setup,
+            workholding: drawn.setups[0]!.workholding,
+          })),
+        },
+      })
+      await clickPart(facePick(3, side))
+      fireEvent.click(folder().getByRole('button', { name: 'Open Folder 2' }))
+      expect(card()).toBeNull()
+      const other = within(card('Folder 2')!)
+      expect(other.getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe(
+        'idle',
+      )
+      expect(other.queryByText(/^Perpendicular/)).toBeNull()
+      expect(undoButton()).toBeDisabled()
+    })
+
+    it('asks for a flat or round face where the one clicked has no axis, keeping a pick (D-48)', async () => {
+      await startPicking()
+      await clickPart(facePick(4, null))
+      expect(within(zAxis()).getByRole('status')).toHaveTextContent(
+        'Pick a flat face or a round one.',
+      )
+      await clickPart(facePick(3, side))
+      expect(within(zAxis()).queryByRole('status')).toBeNull()
+      await clickPart(facePick(4, null))
+      expect(within(zAxis()).getByText('Pick a flat face or a round one.')).toBeInTheDocument()
+      expect(within(zAxis()).getByText('Perpendicular to Region 3')).toBeInTheDocument()
+    })
+
+    it('is put away while the plan is locked, and taken up again once it unlocks (D-48)', async () => {
+      await startPicking()
+      await clickPart(facePick(3, side))
+      showPart(shown.part, true)
+      expect(folder().getByText('+Z')).toBeInTheDocument()
+      expect(folder().queryByRole('group', { name: 'Machine Z axis' })).toBeNull()
+      expect(folder().queryByRole('button', { name: 'Set orientation' })).toBeNull()
+      expect(viewer().ownArrows).toEqual([])
+      showPart(shown.part, false)
+      // The pick went; the picking is on again.
+      expect(zAxis().dataset['clickTarget']).toBe('live')
+      expect(footerButton('Set orientation')).toBeDisabled()
+    })
+
+    it('shows the colour the setup will have on its row once a face is picked (D-56)', async () => {
+      await startPicking()
+      expect(dot().style.backgroundColor).toBe('rgb(0, 0, 1)')
+      await clickPart(facePick(3, side))
+      expect(dot().style.backgroundColor).toBe('rgb(0, 0, 2)')
+      fireEvent.click(footerButton('Set orientation'))
+      expect(dot().style.backgroundColor).toBe('rgb(0, 0, 2)')
+      expect(treeGlyphColor('Folder 1')).toBe('rgb(0, 0, 2)')
+    })
+  })
+
+  it('stops picking a setup’s Z axis again when Undo takes the setup away', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    await clickPart(facePick(3, side))
+    const card = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    // Its Z axis picked again in its card, nothing picked yet: Undo isn't held.
+    fireEvent.click(card().getByText('Machine Z axis'))
+    expect(card().getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe(
+      'live',
+    )
+    fireEvent.click(undoButton())
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    // Nothing is left to pick for: the right column shows Inspect's prompt, and a face clicked
+    // stages no pick.
+    expect(screen.getByRole('region', { name: 'Feature' })).toBeInTheDocument()
+    await clickPart(facePick(3, up))
+    expect(screen.queryByText('Perpendicular to Region 3')).toBeNull()
+    expect(viewer().ownArrows ?? []).toEqual([])
   })
 
   it('backs out with Escape one step at a time: the pick, then the picking (D-43)', async () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
-    await clickPart(facePick(3, side))
+    await clickPart(facePick(3, tilted))
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.getByText('Click a face')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Stop picking' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Setup 1 details' })).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'Escape' })
-    expect(screen.queryByRole('button', { name: 'Stop picking' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Setup 1 details' })).toBeNull()
   })
 
   it('holds another box while a pick is staged, as the leave rule does (D-34)', async () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
-    await clickPart(facePick(3, side))
+    await clickPart(facePick(3, tilted))
     fireEvent.click(within(planTree()).getByRole('radio', { name: 'Make Folder 1 active' }))
-    expect(screen.getByRole('button', { name: 'Stop picking' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Setup 1 details' })).toBeInTheDocument()
     expect(screen.getByText('Confirm or Discard first.')).toBeInTheDocument()
   })
 
@@ -10466,10 +11326,29 @@ describe('the Plan page’s tours, from Help', () => {
     // A face picked while the step shows is the person's own pick: the box stays, holding it (D-34).
     step = await startTour('Add setup')
     step = await next(step, 'Setup Z', `2 of ${PLAN_PART_STEPS.length}`)
+    // One of the part's own directions: in the tour's box a pick waits for Confirm, nothing added.
     await clickPart(facePick(3, side))
+    expect(within(aimBox()!).getByRole('button', { name: 'Flip' })).toBeInTheDocument()
     fireEvent.click(within(step).getByRole('button', { name: 'Skip' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(within(aimBox()!).getByText('Perpendicular to Region 3')).toBeInTheDocument()
+    // Nothing added to the plan or asked of Toolpath: the pick is the person's, held for Confirm.
+    expect(undoButton()).toBeDisabled()
+    expect(stub.server).toEqual(before.server)
+    expect(asks()).toEqual(before.asks)
+  })
+
+  it('adds a setup at once from a face picked in Add setup’s card the person opened before the tour (D-90)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    await next(await startTour('Add setup'), 'Setup Z', `2 of ${PLAN_PART_STEPS.length}`)
+    // The card is the person's, not the tour's: a face along an analyzed direction adds at once.
+    await clickPart(facePick(3, side))
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    expect(undoButton()).not.toBeDisabled()
   })
 
   it('keeps Add folder’s box open after the tour where it was open before it', async () => {
@@ -10480,6 +11359,170 @@ describe('the Plan page’s tours, from Help', () => {
     await walk(PLAN_PART_STEPS)
     expect(aimBox()).not.toBeNull()
     expect(folderCard()).toBeNull()
+  })
+
+  it('keeps the settings held on Add setup’s card through the tour, its box opened again by a step (D-90)', async () => {
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const held = () => within(aimBox()!).getByRole('combobox', { name: 'Workholding' })
+    fireEvent.click(held())
+    fireEvent.click(await screen.findByRole('option', { name: 'None' }))
+    let step = await startTour('Add setup')
+    step = await next(step, 'Setup Z', `2 of ${PLAN_PART_STEPS.length}`)
+    // The open setup's step closes the card; back at Setup Z the tour opens a box of its own.
+    step = await next(step, 'Selection Mode', `3 of ${PLAN_PART_STEPS.length}`)
+    expect(aimBox()).toBeNull()
+    fireEvent.click(within(step).getByRole('button', { name: 'Back' }))
+    step = await screen.findByRole('dialog', { name: 'Setup Z' })
+    expect(within(aimBox()!).getByRole('combobox', { name: 'Workholding' })).toHaveTextContent(
+      'Vise',
+    )
+    fireEvent.click(within(step).getByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // The card left as the tour started, its workholding as held.
+    expect(held()).toHaveTextContent('None')
+  })
+
+  describe('keeps the card of a setup the person adds during the tour open as it ends (D-90)', () => {
+    const newCard = () => within(aimBox()!)
+    const holding = () => newCard().getByRole('combobox', { name: 'Workholding' })
+    /** Add setup opened by the person, its workholding held as None, then the tour at Setup Z. */
+    const holdThenTour = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+      fireEvent.click(holding())
+      fireEvent.click(await screen.findByRole('option', { name: 'None' }))
+      const step = await startTour('Add setup')
+      return next(step, 'Setup Z', `2 of ${PLAN_PART_STEPS.length}`)
+    }
+    const skip = async (step: HTMLElement) => {
+      fireEvent.click(within(step).getByRole('button', { name: 'Skip' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+    /** Setup 1 open on its card, its clicks `section`'s: not Add setup's again, for a Setup 2. */
+    const expectKept = (section: string) => {
+      expect(screen.queryByRole('region', { name: 'Setup 2 details' })).toBeNull()
+      expect(
+        within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+          .checked,
+      ).toBe(true)
+      expect(newCard().getByRole('group', { name: section }).dataset['clickTarget']).toBe('live')
+      expect(holding()).toHaveTextContent('None')
+    }
+
+    it('added at once, by a flat face', async () => {
+      await openPage()
+      const step = await holdThenTour()
+      await clickPart(facePick(3, side))
+      await skip(step)
+      expectKept('Selection Mode')
+    })
+
+    it('added by Add setup, a hole waiting for it', async () => {
+      await openPage()
+      const step = await holdThenTour()
+      await clickPart(facePick(3, side, 'round'))
+      fireEvent.click(newCard().getByRole('button', { name: 'Add setup' }))
+      await skip(step)
+      expectKept('Selection Mode')
+    })
+
+    it('added by Create/Edit pressed, the mode kept too', async () => {
+      await openPage()
+      const step = await holdThenTour()
+      await clickPart(facePick(3, side, 'round'))
+      fireEvent.click(newCard().getByRole('button', { name: 'Create/Edit' }))
+      await skip(step)
+      expectKept('Selection Mode')
+      expect(modeShown()).toBe('Create/Edit')
+    })
+
+    it('added by a click in Frames, a 3+2 setup', async () => {
+      stub.machines = [machine('dmu', 'DMU 50', ['3axis', '3+2'], 90)]
+      const drawn = draftOf()
+      await openPage({
+        draft: {
+          ...drawn,
+          setups: drawn.setups.map((setup) => ({
+            ...setup,
+            machineProfileId: 'dmu',
+            process: '3+2' as const,
+          })),
+        },
+      })
+      openFolder()
+      const step = await holdThenTour()
+      await clickPart(facePick(3, side, 'round'))
+      fireEvent.click(newCard().getByRole('group', { name: 'Frames' }))
+      await skip(step)
+      expectKept('Frames')
+    })
+
+    it('added in the box the tour opened, walked on to the end', async () => {
+      await openPage()
+      let step = await next(
+        await startTour('Add setup'),
+        'Setup Z',
+        `2 of ${PLAN_PART_STEPS.length}`,
+      )
+      await clickPart(facePick(3, side))
+      fireEvent.click(newCard().getByRole('button', { name: 'Add setup' }))
+      for (const [index, title] of PLAN_PART_STEPS.slice(2).entries()) {
+        step = await next(step, title, `${index + 3} of ${PLAN_PART_STEPS.length}`)
+      }
+      fireEvent.click(within(step).getByRole('button', { name: 'Done' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(folderCard()).toBeNull()
+      expect(newCard().getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget']).toBe(
+        'live',
+      )
+      // Create/Edit was the tour's, for its step: put back.
+      expect(modeShown()).toBe('Adopt')
+    })
+
+    it('but, the setup undone, opens Add setup again with the settings held on it', async () => {
+      await openPage()
+      const step = await holdThenTour()
+      await clickPart(facePick(3, side))
+      fireEvent.click(undoButton())
+      await skip(step)
+      expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+      expect(newCard().getByRole('button', { name: 'Add setup' })).toBeDisabled()
+      expect(holding()).toHaveTextContent('None')
+    })
+  })
+
+  /** The tour walked on to `title`, the second step or later. */
+  const tourAt = async (title: string) => {
+    let step = await startTour('Add setup')
+    step = await next(step, 'Setup Z', `2 of ${PLAN_PART_STEPS.length}`)
+    if (title === 'Selection Mode') {
+      step = await next(step, title, `3 of ${PLAN_PART_STEPS.length}`)
+    }
+    return step
+  }
+  const addedAtOnce = () =>
+    within(planTree()).queryByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+      ?.checked
+
+  it('adds a setup at once from Add setup pressed by the person while the tour shows another step (D-90)', async () => {
+    await openPage()
+    await tourAt('Selection Mode')
+    // The person's own Add setup: the tour opened none at this step.
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    await clickPart(facePick(3, side))
+    expect(addedAtOnce()).toBe(true)
+  })
+
+  it('adds a setup at once from Add setup the person opens again over the tour’s box (D-90)', async () => {
+    await openPage()
+    await tourAt('Setup Z')
+    expect(aimBox()).not.toBeNull()
+    // Pick a face pressed closes the tour's box; Add setup then opens the person's own.
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a face' }))
+    expect(aimBox()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    await clickPart(facePick(3, side))
+    expect(addedAtOnce()).toBe(true)
   })
 
   it('leaves out the folder card’s steps with no folder, pointing at the buttons that add one', async () => {
@@ -10521,9 +11564,14 @@ describe('the Plan page’s tours, from Help', () => {
     // A face picked while the step shows is the person's own pick: the box stays, holding it (D-34).
     step = await startTour('Add setup')
     step = await next(step, 'Setup Z', '2 of 4')
+    // One of the part's own directions: in the tour's box a pick waits for Confirm, nothing added.
     await clickPart(facePick(3, side))
     await next(step, 'Toolpath Decides and Ignore', '3 of 4')
     expect(within(box()!).getByText('Perpendicular to Region 3')).toBeInTheDocument()
+    // Nothing added to the plan or asked of Toolpath: the pick is the person's, held for Confirm.
+    expect(undoButton()).toBeDisabled()
+    expect(stub.server).toEqual(before.server)
+    expect(asks()).toEqual(before.asks)
   })
 
   it('never lets staged work go: with something staged, it opens no folder and leaves it staged', async () => {
@@ -11469,7 +12517,6 @@ describe('setups on machines and tool cribs', () => {
     open('Folder 1')
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
     await clickPart(facePick(3, side))
-    fireEvent.click(cardOf('Setup 1').getByRole('button', { name: 'Add setup' }))
     expect(cardOf('Setup 1').getByRole('button', { name: 'Machine' })).toHaveTextContent('DMU 50')
     await applyPlan()
     expect(stub.server?.setups[1]).toMatchObject({
@@ -11597,11 +12644,6 @@ describe('setups on machines and tool cribs', () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
     await clickPart(facePick(3, side))
-    fireEvent.click(
-      within(screen.getByRole('region', { name: 'Setup 1 details' })).getByRole('button', {
-        name: 'Add setup',
-      }),
-    )
     // Setup 1 open, Add setup goes after it; Undo then takes it away.
     fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
     fireEvent.click(undoButton())
@@ -11613,6 +12655,143 @@ describe('setups on machines and tool cribs', () => {
       'aria-pressed',
       'false',
     )
+  })
+
+  it('holds a new setup’s machine, crib, vise grip and process type on its card, and adds it with them in one Undo step (D-90)', async () => {
+    const crib = [
+      { kind: 'implicit' as const, id: 'Default tools' },
+      { kind: 'implicit' as const, id: 'Steel tools' },
+    ]
+    await openPage({
+      draft: {
+        ...draftOf(),
+        setups: [{ ...draftOf().setups[0]!, machineProfileId: 'haas', toolCrib: crib }],
+      },
+    })
+    open('Folder 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const added = () => cardOf('Setup 1')
+    expect(added().getByRole('button', { name: /^Machine/ })).toHaveTextContent('Haas VF-2')
+    fireEvent.click(added().getByRole('button', { name: /^Machine/ }))
+    fireEvent.click(await screen.findByRole('option', { name: 'DMU 50' }))
+    fireEvent.click(added().getByRole('button', { name: /^Remove Steel tools/ }))
+    const grip = () => added().getByRole('spinbutton', { name: /Min grip/ })
+    fireEvent.change(grip(), { target: { value: '4' } })
+    fireEvent.blur(grip())
+    fireEvent.click(added().getByRole('radio', { name: '3+2' }))
+    // Held on the card as it will be made; nothing added yet.
+    expect(added().getByRole('button', { name: /^Machine/ })).toHaveTextContent('DMU 50')
+    expect(added().queryByRole('button', { name: /^Remove Steel tools/ })).toBeNull()
+    expect((grip() as HTMLInputElement).value).toBe('4')
+    expect(added().getByRole('radio', { name: '3+2' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(undoButton()).toBeDisabled()
+    await clickPart(facePick(3, side))
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    // One step takes it all back, and one brings it all again.
+    fireEvent.click(undoButton())
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(undoButton()).toBeDisabled()
+    fireEvent.click(redoButton())
+    await applyPlan()
+    expect(stub.server?.setups[1]).toMatchObject({
+      machineProfileId: 'dmu',
+      toolCrib: [crib[0]],
+      viseGrip: expect.objectContaining({ min: 4 }),
+      process: '3+2',
+      direction: side,
+    })
+  })
+
+  it('reads the settings held on a new setup’s card again as Undo and Redo change the setup it starts from, leaving out one refused', async () => {
+    stub.machines = [...stub.machines, machine('five', 'DMU 5X', ['3+2'], 45)]
+    await openPage({
+      draft: {
+        ...draftOf(),
+        setups: [{ ...draftOf().setups[0]!, machineProfileId: 'dmu', process: '3+2' }],
+      },
+    })
+    open('Folder 1')
+    // Folder 1 moved to a machine that runs 3+2 alone, then that undone: Redo has it.
+    fireEvent.click(cardOf('Folder 1').getByRole('button', { name: /^Machine/ }))
+    fireEvent.click(await screen.findByRole('option', { name: 'DMU 5X' }))
+    await waitFor(() => expect(undoButton()).not.toBeDisabled())
+    fireEvent.click(undoButton())
+    // A setup added after it starts on DMU 50, as Folder 1 is now: a vacuum table is held, which
+    // makes it 3 axis.
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const added = () => cardOf('Setup 1')
+    fireEvent.click(added().getByRole('combobox', { name: 'Workholding' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Vacuum table' }))
+    expect(added().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('Vacuum table')
+    expect(added().getByRole('radio', { name: '3 axis' })).toHaveAttribute('aria-checked', 'true')
+    // Redo puts Folder 1, and the setup it starts, on DMU 5X, which runs no 3 axis: the vacuum
+    // table is read as the setup stands now, not as it stood when held, and left out.
+    fireEvent.click(redoButton())
+    expect(added().getByRole('button', { name: /^Machine/ })).toHaveTextContent('DMU 5X')
+    expect(added().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('Vise')
+    expect(added().getByRole('radio', { name: '3+2' })).toHaveAttribute('aria-checked', 'true')
+    // Undo again: DMU 50, and the vacuum table it was held with.
+    fireEvent.click(undoButton())
+    expect(added().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('Vacuum table')
+    fireEvent.click(redoButton())
+    await clickPart(facePick(3, side))
+    await applyPlan()
+    expect(stub.server?.setups[1]).toMatchObject({
+      machineProfileId: 'five',
+      process: '3+2',
+      workholding: 'syntheticVise',
+      direction: side,
+    })
+  })
+
+  it('refuses a vacuum table on a new setup’s card whose machine runs no 3 axis, holding nothing (D-90)', async () => {
+    stub.machines = [...stub.machines, machine('five', 'DMU 5X', ['3+2'], 45)]
+    await openPage({
+      draft: {
+        ...draftOf(),
+        setups: [{ ...draftOf().setups[0]!, machineProfileId: 'five', process: '3+2' }],
+      },
+    })
+    open('Folder 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const added = () => cardOf('Setup 1')
+    fireEvent.click(added().getByRole('combobox', { name: 'Workholding' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Vacuum table' }))
+    expect(
+      await screen.findByText(
+        'That machine can’t run 3 axis. Change this setup’s process type first.',
+      ),
+    ).toBeInTheDocument()
+    expect(added().getByRole('combobox', { name: 'Workholding' })).toHaveTextContent('Vise')
+    expect(added().getByRole('radio', { name: '3+2' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('says a machine refused on a new setup’s card under its Machine, naming it (D-90)', async () => {
+    await openPage({
+      draft: twoUp({ machineProfileId: 'dmu', process: '3+2' }, { workholding: 'vacuumTable' }),
+    })
+    open('Folder 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const added = () => cardOf('Setup 1')
+    fireEvent.click(added().getByRole('button', { name: /^Machine/ }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Haas VF-2' }))
+    const said = 'Haas VF-2 can’t run 3+2. Change this setup’s process type first.'
+    expect(await added().findByText(said)).toBeInTheDocument()
+    expect(added().getByRole('button', { name: /^Machine/ })).toHaveTextContent('DMU 50')
+    // Closed and opened again, the card is a new one: nothing was refused on it.
+    fireEvent.click(added().getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    expect(added().queryByText(said)).toBeNull()
+    // Refused again, then a setting taken: the message goes.
+    fireEvent.click(added().getByRole('button', { name: /^Machine/ }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Haas VF-2' }))
+    expect(await added().findByText(said)).toBeInTheDocument()
+    fireEvent.click(added().getByRole('radio', { name: '3 axis' }))
+    expect(added().queryByText(said)).toBeNull()
   })
 
   /** The foot of the Plan Part tree: the row of Add setup, below the tree itself. */
@@ -11919,6 +13098,242 @@ describe('a 3+2 setup and its frames', () => {
       expect(within(planTree()).queryByRole('radio', { name: 'Make Folder 2 active' })).toBeNull(),
     )
     expect(within(planTree()).getByRole('button', { name: 'Frame 1' })).toBeInTheDocument()
+  })
+
+  /** A 3+2 setup, Folder 1, and a 3 axis one with a feature it can take in as a frame. */
+  const withJoinable = (): PlanDraft => {
+    stub.machines = [machine('dmu', 'DMU 50', ['3axis', '3+2'], 90)]
+    const drawn = draftOf()
+    const [first] = drawn.setups
+    return {
+      ...drawn,
+      setups: [
+        { ...first!, machineProfileId: 'dmu', process: '3+2' as const, features: [] },
+        {
+          ...first!,
+          id: 'side',
+          name: 'Folder 2',
+          machineProfileId: 'dmu',
+          process: '3axis' as const,
+          direction: side,
+          features: [{ tag: 'slot' }],
+        },
+      ],
+    }
+  }
+
+  it('draws its reach round its machine Z picked again, and a click in Frames shows what it was on', async () => {
+    const down = { x: 0, y: -1, z: 0 }
+    stub.model = { ...MODEL, discoveredDirections: [up, side, down] } as typeof MODEL
+    await openPage({ draft: withJoinable() })
+    openFolder()
+    const frames = () => card('Folder 1').getByRole('group', { name: 'Frames' })
+    fireEvent.click(card('Folder 1').getByRole('button', { name: 'Pick on part' }))
+    expect(frames().dataset['clickTarget']).toBe('idle')
+    // Before a face is picked, as it is held; then round the way picked. Machine Z is its line on
+    // the reach, never an arrow.
+    expect(viewer().tiltReach).toMatchObject({ direction: up, frames: [], alone: false })
+    expect(viewer().ownArrows).toEqual([])
+    await clickPart(facePick(3, down))
+    expect(viewer().tiltReach).toMatchObject({ direction: down, alone: false })
+    expect(viewer().ownArrows).toEqual([])
+    // A pick staged: Show and Move to frame in the idle Frames hold, doing nothing (D-34).
+    const show = () => card('Folder 1').getByRole('button', { name: 'Show Folder 2 on the part' })
+    fireEvent.click(show())
+    expect(card('Folder 1').getByText('Confirm or Discard first.')).toBeInTheDocument()
+    expect(show()).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(card('Folder 1').getByRole('button', { name: 'Move Folder 2 to frame' }))
+    // Nothing picked: Show makes Frames live and shows Folder 2, in the one click; no frame was
+    // listed meanwhile.
+    fireEvent.click(card('Folder 1').getByRole('button', { name: 'Discard' }))
+    expect(card('Folder 1').getByText('No frames yet.')).toBeInTheDocument()
+    fireEvent.click(show())
+    expect(frames().dataset['clickTarget']).toBe('live')
+    expect(show()).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('turns to its machine Z picked again on Set orientation, its card open on it, a click adding frames again', async () => {
+    const down = { x: 0, y: -1, z: 0 }
+    stub.model = { ...MODEL, discoveredDirections: [up, side, down] } as typeof MODEL
+    await openPage({ draft: withJoinable() })
+    openFolder()
+    fireEvent.click(card('Folder 1').getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(3, down))
+    fireEvent.click(footerButton('Set orientation'))
+    // The picking ends, the clicks back in Frames (D-91).
+    const zAxis = card('Folder 1').getByRole('group', { name: 'Machine Z axis' })
+    expect(zAxis.dataset['clickTarget']).toBe('idle')
+    expect(within(zAxis).getByText('−Y')).toBeInTheDocument()
+    expect(card('Folder 1').getByRole('group', { name: 'Frames' }).dataset['clickTarget']).toBe(
+      'live',
+    )
+    expect(viewer().tiltReach).toMatchObject({ direction: down, picking: false })
+    await clickPart(facePick(2, up))
+    expect(await framesList().findByText(/Region 2/)).toBeInTheDocument()
+    expect(within(zAxis).queryByText(/^Perpendicular/)).toBeNull()
+  })
+
+  it('draws its reach with the toolbar’s Arrows off while its machine Z is picked again, and only then', async () => {
+    const drawnWithArrowsOff = () => shownReach({ reach: viewer().tiltReach, arrows: false })
+    await openPage({ draft: withJoinable() })
+    openFolder()
+    expect(viewer().tiltReach).toMatchObject({ direction: up })
+    expect(drawnWithArrowsOff()).toBeNull()
+    fireEvent.click(card('Folder 1').getByRole('button', { name: 'Pick on part' }))
+    expect(drawnWithArrowsOff()).toMatchObject({ direction: up })
+    await clickPart(facePick(3, { x: 0.6, y: 0, z: 0.8 }))
+    expect(drawnWithArrowsOff()).toMatchObject({ direction: { x: 0.6, y: 0, z: 0.8 } })
+    fireEvent.click(footerButton('Set orientation'))
+    expect(viewer().tiltReach).toMatchObject({ direction: { x: 0.6, y: 0, z: 0.8 } })
+    expect(drawnWithArrowsOff()).toBeNull()
+  })
+
+  it('draws the frames its machine Z picked again leaves in the colours its card lists them in', async () => {
+    const down = { x: 0, y: -1, z: 0 }
+    stub.model = { ...MODEL, discoveredDirections: [up, side, down] } as typeof MODEL
+    // Folder 1 picked 14, with the pocket from +Z, the way it is held, and the slot from +X.
+    stub.rowColors = [{ row: 'f1', color: 14 }]
+    await openPage({
+      part: { ...PART, rowColors: stub.rowColors },
+      draft: tilting(90, [{ tag: 'c0ffee' }, { tag: 'slot', direction: side }]),
+    })
+    openFolder()
+    const drawn = () => viewer().tiltReach?.frames.map(({ color }) => `rgb(0, 0, ${color})`)
+    const listed = () =>
+      [
+        ...card('Folder 1')
+          .getByRole('list', { name: 'Frames in this setup' })
+          .querySelectorAll<HTMLElement>('li span[aria-hidden]'),
+      ].map((dot) => dot.style.backgroundColor)
+    fireEvent.click(card('Folder 1').getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(3, down))
+    // Machine Z in the setup's colour; +Z, a frame like any other now, no longer in it.
+    expect(viewer().tiltReach).toMatchObject({ direction: down, color: 14 })
+    expect(viewer().tiltReach?.frames.map(({ direction }) => direction)).toEqual([up, side])
+    expect(viewer().tiltReach?.frames.map(({ color }) => color)).not.toContain(14)
+    expect(drawn()).toEqual(listed())
+    const picking = drawn()
+    fireEvent.click(footerButton('Set orientation'))
+    expect(drawn()).toEqual(picking)
+  })
+
+  it('draws no reach once turned to 3 axis as its machine Z is picked again, the way picked an arrow', async () => {
+    const down = { x: 0, y: -1, z: 0 }
+    stub.model = { ...MODEL, discoveredDirections: [up, side, down] } as typeof MODEL
+    await openPage({ draft: withJoinable() })
+    openFolder()
+    fireEvent.click(card('Folder 1').getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(3, down))
+    expect(viewer().tiltReach).toMatchObject({ direction: down })
+    // Its settings are not held: the change saves at once, the pick kept.
+    fireEvent.click(card('Folder 1').getByRole('radio', { name: '3 axis' }))
+    expect(viewer().tiltReach ?? null).toBeNull()
+    expect(viewer().ownArrows).toMatchObject([{ direction: down }])
+    expect(card('Folder 1').getByText('Perpendicular to Region 3')).toBeInTheDocument()
+    expect(footerButton('Set orientation')).not.toBeDisabled()
+  })
+
+  it('drops its question about a face clicked as its machine Z is picked again', async () => {
+    await openPage({ draft: withJoinable() })
+    openFolder()
+    const asked = () => card('Folder 1').queryByRole('group', { name: 'Setup faces this way' })
+    await clickPart(facePick(4, side))
+    expect(asked()).toBeInTheDocument()
+    fireEvent.click(card('Folder 1').getByRole('button', { name: 'Pick on part' }))
+    expect(asked()).toBeNull()
+    await clickPart(facePick(3, { x: 0.6, y: 0, z: 0.8 }))
+    fireEvent.click(footerButton('Set orientation'))
+    // Nor is it asked again after.
+    expect(asked()).toBeNull()
+  })
+
+  it('lists the setups it could take in as frames as its machine Z picked again would face', async () => {
+    await openPage({ draft: withJoinable() })
+    openFolder()
+    const show = () => card('Folder 1').queryByRole('button', { name: 'Show Folder 2 on the part' })
+    // Facing +Z, Folder 2 along +X is in its 90° reach, and offered.
+    expect(show()).toBeInTheDocument()
+    fireEvent.click(card('Folder 1').getByRole('button', { name: 'Pick on part' }))
+    expect(show()).toBeInTheDocument()
+    // Picked a way 143° off +X: Folder 2 is beyond its tilt from there, so no move is offered.
+    await clickPart(facePick(3, { x: -0.6, y: 0, z: -0.8 }))
+    expect(card('Folder 1').getByRole('group', { name: 'Frames' })).toBeInTheDocument()
+    expect(show()).toBeNull()
+    // Picked a way 53° off +X: in reach again.
+    await clickPart(facePick(3, { x: 0.6, y: 0, z: 0.8 }))
+    expect(show()).toBeInTheDocument()
+  })
+
+  it('lists its frames as its machine Z picked again would turn them', async () => {
+    await openPage({
+      draft: tilting(90, [{ tag: 'c0ffee' }, { tag: 'planned' }, { tag: 'slot', direction: side }]),
+    })
+    openFolder()
+    const has = () => card('Folder 1').getByRole('list', { name: 'Frames in this setup' })
+    // Facing +Z: its own way first, with the pocket and the face, then +X with the slot.
+    expect(has()).toHaveTextContent('Frame 1 · 2 featuresFrame 2 · 1 feature')
+    fireEvent.click(card('Folder 1').getByRole('button', { name: 'Pick on part' }))
+    await clickPart(facePick(3, side))
+    // Turned to +X: +X first, with the slot, and +Z after it, with the two.
+    expect(has()).toHaveTextContent('Frame 1 · 1 featureFrame 2 · 2 features')
+  })
+
+  it('never adds a new 3+2 setup from a Show on its card, its pick held', async () => {
+    await openPage({ draft: withJoinable() })
+    openFolder()
+    // Added after Folder 1, a 3+2 setup as it is: picked a way it waits on Add setup for (D-90).
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    await clickPart(facePick(3, tilted))
+    fireEvent.click(aim().getByRole('button', { name: 'Show Folder 2 on the part' }))
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(aim().getByRole('group', { name: 'Frames' }).dataset['clickTarget']).toBe('idle')
+    expect(aim().getByRole('button', { name: 'Add setup' })).not.toBeDisabled()
+    expect(undoButton()).toBeDisabled()
+  })
+
+  it('draws a new 3+2 setup’s reach round the way picked, no arrow, and none before a pick (D-90)', async () => {
+    await openPage({ draft: withJoinable() })
+    openFolder()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    expect(viewer().tiltReach ?? null).toBeNull()
+    await clickPart(facePick(3, tilted))
+    expect(viewer().tiltReach).toMatchObject({ direction: tilted, frames: [], picking: true })
+    expect(viewer().ownArrows).toEqual([])
+  })
+
+  it('adds a new 3+2 setup by a click in its Frames, which goes on live, its control held', async () => {
+    await openPage({ draft: withJoinable() })
+    openFolder()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    await clickPart(facePick(3, tilted))
+    fireEvent.click(aim().getByRole('group', { name: 'Frames' }))
+    expect(
+      within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+        .checked,
+    ).toBe(true)
+    expect(aim().getByRole('group', { name: 'Frames' }).dataset['clickTarget']).toBe('live')
+  })
+
+  it('lists the setups a new 3+2 setup could take in as frames as it faces the way picked', async () => {
+    await openPage({ draft: withJoinable() })
+    openFolder()
+    fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+    const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+    // Frames wait for the pick, offering nothing.
+    expect(aim().getByRole('group', { name: 'Frames' }).dataset['clickTarget']).toBe('waiting')
+    expect(aim().queryByRole('button', { name: 'Show Folder 2 on the part' })).toBeNull()
+    // Picked a way none of the part's directions is, it waits: Folder 2, along +X, is beyond its
+    // 90° tilt from there, so Frames offers no move.
+    const away = { x: -0.6, y: 0, z: 0.8 }
+    await clickPart(facePick(3, away))
+    expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+    expect(aim().getByRole('group', { name: 'Frames' })).toBeInTheDocument()
+    expect(aim().queryByRole('button', { name: 'Show Folder 2 on the part' })).toBeNull()
+    // Picked a way 53° off +X: Folder 2 is in reach, and offered.
+    await clickPart(facePick(3, { x: 0.6, y: 0, z: 0.8 }))
+    expect(aim().getByRole('button', { name: 'Show Folder 2 on the part' })).toBeInTheDocument()
   })
 
   it('steps the frame shown with ↑ and ↓, as a click on the next row would', async () => {
@@ -12876,6 +14291,85 @@ describe('a 3+2 setup and its frames', () => {
       await waitFor(() => expect(stub.tilts).toEqual([['dmu2']]))
     })
 
+    it('shows a new 3+2 setup’s Frames waiting for its Z axis, and adds it, its reach drawn and Frames live, once picked', async () => {
+      const drawn = tilting(45)
+      stub.machines = [machine('dmu', 'DMU 50', ['3+2'], 45)]
+      await openPage({
+        part: {
+          ...PART,
+          assemblyDefaults: { machineProfileId: 'dmu', toolCrib: [], workholding: null },
+        },
+        draft: {
+          ...drawn,
+          setups: drawn.setups.map((setup) => ({ ...setup, machineProfileId: 'dmu' })),
+        },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+      const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+      // 3+2, as the setup above it: Frames below its settings, not Selection Mode, waiting.
+      expect(aim().getByRole('group', { name: 'Frames' }).dataset['clickTarget']).toBe('waiting')
+      expect(aim().queryByRole('group', { name: 'Selection Mode' })).toBeNull()
+      expect(viewer().tiltReach).toBeNull()
+      // Added at once, its own card going on with Frames live, its reach drawn round the way picked.
+      await clickPart(facePick(3, side))
+      expect(viewer().tiltReach).toMatchObject({ direction: side, frames: [] })
+      expect(
+        within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Setup 1 active' })
+          .checked,
+      ).toBe(true)
+      expect(aim().getByRole('group', { name: 'Frames' }).dataset['clickTarget']).toBe('live')
+      expect(aim().getByText('No frames yet.')).toBeInTheDocument()
+    })
+
+    it('offers Flip on a new 3+2 setup’s card for a hole picked, which waits for Add setup (D-51)', async () => {
+      const drawn = tilting(45)
+      stub.machines = [machine('dmu', 'DMU 50', ['3+2'], 45)]
+      await openPage({
+        part: {
+          ...PART,
+          assemblyDefaults: { machineProfileId: 'dmu', toolCrib: [], workholding: null },
+        },
+        draft: {
+          ...drawn,
+          setups: drawn.setups.map((setup) => ({ ...setup, machineProfileId: 'dmu' })),
+        },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+      const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+      await clickPart(facePick(3, side, 'round'))
+      expect(within(planTree()).queryByRole('radio', { name: 'Make Setup 1 active' })).toBeNull()
+      expect(aim().getByRole('group', { name: 'Machine Z axis' }).dataset['clickTarget']).toBe(
+        'live',
+      )
+      fireEvent.click(aim().getByRole('button', { name: 'Flip' }))
+      expect(aim().getByText('Aligned with Region 3, flipped')).toBeInTheDocument()
+    })
+
+    it('starts a first setup on a machine that runs 3+2 alone as 3+2, its Frames on its card', async () => {
+      readAt(null)
+      stub.machines = [machine('dmu', 'DMU 50', ['3+2'], 45)]
+      await openPage({
+        // Opened in Plan Part: moved back from Review Plan, the plan reviewed would come with it.
+        mountAt: 'setup',
+        part: {
+          ...PART,
+          assemblyDefaults: { machineProfileId: 'dmu', toolCrib: [], workholding: null },
+        },
+        draft: { ...draftOf(), ...planOfFolders([]) },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Add setup' }))
+      const aim = () => within(screen.getByRole('region', { name: 'Setup 1 details' }))
+      expect(aim().getByRole('radio', { name: '3+2' })).toHaveAttribute('aria-checked', 'true')
+      expect(aim().getByRole('group', { name: 'Frames' }).dataset['clickTarget']).toBe('waiting')
+      expect(aim().queryByRole('group', { name: 'Selection Mode' })).toBeNull()
+      await clickPart(facePick(3, side))
+      expect(aim().getByRole('group', { name: 'Frames' }).dataset['clickTarget']).toBe('live')
+      // Its tilt asked once, as it is added.
+      await waitFor(() => expect(stub.tilts).toEqual([['dmu']]))
+      await applyPlan()
+      expect(stub.server?.setups[0]).toMatchObject({ process: '3+2', direction: side })
+    })
+
     it('asks for a 3+2 setup added along a new direction its direction and its tilt both', async () => {
       readAt(null)
       const drawn = tilting(45)
@@ -13236,6 +14730,19 @@ describe('a 3+2 setup and its frames', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add frame' }))
       await clickPart(facePick(region, direction))
     }
+    /**
+     * Set direction, a frame's Z axis picked again: unlike every other Confirm, the card stays open
+     * on `name`, the frame turned, the picking over (D-87).
+     */
+    const setDirectionStaysOpen = (name: string) => {
+      fireEvent.click(footerButton('Set direction'))
+      expect(screen.getByRole('region', { name: `${name} details` })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Set direction' })).toBeNull()
+      expect(
+        within(planTree()).getByRole<HTMLInputElement>('radio', { name: `Make ${name} active` })
+          .checked,
+      ).toBe(true)
+    }
 
     it('is added from the tree on a 3+2 setup or its frame, at the face picked, and opens empty', async () => {
       await openPage({ draft: tilting(90) })
@@ -13276,6 +14783,19 @@ describe('a 3+2 setup and its frames', () => {
       expect(stub.server?.setups[0]).toMatchObject({ features: [], frames: [side] })
     })
 
+    it('opens the frame added on its card, not under a feature selected before', async () => {
+      await openPage({ draft: tilting(90, [{ tag: 'c0ffee', direction: up }]) })
+      openFolder()
+      // A frame's feature, selected from its row: its box in the card's place.
+      fireEvent.click(within(planTree()).getByRole('button', { name: 'Expand Frame 1' }))
+      fireEvent.click(treeButton('Pocket')!)
+      expect(screen.getByRole('region', { name: 'Feature' })).toBeInTheDocument()
+      await addFrameAt(5, side)
+      fireEvent.click(footerButton('Add frame'))
+      expect(card('Frame 2').getByText('Frame · no features')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Feature' })).toBeNull()
+    })
+
     it('opens the frame the setup has at the direction picked rather than adding another', async () => {
       await openPage({ draft: tilting(90, [{ tag: 'slot', direction: side }]) })
       openFolder()
@@ -13312,8 +14832,14 @@ describe('a 3+2 setup and its frames', () => {
       await clickPart(facePick(5, back))
       // The frame turned is drawn where picked, in its own place and number.
       expect(viewer().tiltReach?.frames).toMatchObject([{ direction: back, label: '1' }])
-      fireEvent.click(footerButton('Set direction'))
+      setDirectionStaysOpen('Frame 1')
       expect(card('Frame 1').getByText('−Y')).toBeInTheDocument()
+      expect(
+        card('Frame 1').getByRole('group', { name: 'Tool orientation' }).dataset['clickTarget'],
+      ).toBe('idle')
+      expect(
+        card('Frame 1').getByRole('group', { name: 'Selection Mode' }).dataset['clickTarget'],
+      ).toBe('live')
       fireEvent.click(within(planTree()).getByRole('button', { name: 'Actions for Frame 1' }))
       fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete frame' }))
       await waitFor(() => expect(treeButton('Frame 1')).toBeUndefined())
@@ -13321,7 +14847,7 @@ describe('a 3+2 setup and its frames', () => {
       expect(stub.server?.setups[0]?.frames).toEqual([])
     })
 
-    it('stays open as it turns, the first of two, the second not opened for it', async () => {
+    it('keeps its place as it turns, the first of two, the second not opened for it', async () => {
       const back = { x: 0, y: -1, z: 0 }
       stub.model = { ...MODEL, candidateDirections: [up, side, back] }
       await openPage({
@@ -13330,9 +14856,55 @@ describe('a 3+2 setup and its frames', () => {
       fireEvent.click(within(planTree()).getByRole('radio', { name: 'Make Frame 1 active' }))
       fireEvent.click(card('Frame 1').getByRole('button', { name: 'Pick on part' }))
       await clickPart(facePick(5, back))
-      fireEvent.click(footerButton('Set direction'))
-      expect(card('Frame 1').getByText('−Y')).toBeInTheDocument()
+      setDirectionStaysOpen('Frame 1')
+      // Still Frame 1, facing the way picked, and no other opened (D-91).
       expect(screen.queryByRole('region', { name: 'Frame 2 details' })).toBeNull()
+      expect(card('Frame 1').getByText('−Y')).toBeInTheDocument()
+      expect(
+        within(planTree()).getByRole<HTMLInputElement>('radio', { name: 'Make Frame 1 active' })
+          .checked,
+      ).toBe(true)
+    })
+
+    it('ends picking quietly when the direction it has already is picked again (D-91)', async () => {
+      const back = { x: 0, y: -1, z: 0 }
+      stub.model = { ...MODEL, candidateDirections: [up, side, back] }
+      await openPage({
+        draft: { ...tilting(90), setups: [{ ...tilting(90).setups[0]!, frames: [side] }] },
+      })
+      fireEvent.click(within(planTree()).getByRole('radio', { name: 'Make Frame 1 active' }))
+      fireEvent.click(card('Frame 1').getByRole('button', { name: 'Pick on part' }))
+      await clickPart(facePick(5, side))
+      fireEvent.click(footerButton('Set direction'))
+      // Nothing to change: the card stays open, its own way as it was, nothing edited.
+      expect(undoButton()).toBeDisabled()
+      expect(
+        card('Frame 1').getByRole('group', { name: 'Tool orientation' }).dataset['clickTarget'],
+      ).toBe('idle')
+      expect(card('Frame 1').getByText('+X')).toBeInTheDocument()
+    })
+
+    it('keeps the part held as its 3+2 setup is as a frame turns, its card open (D-87)', async () => {
+      const back = { x: 0, y: -1, z: 0 }
+      stub.model = { ...MODEL, candidateDirections: [up, side, back] }
+      const drawn = tilting(90)
+      const held = drawn.setups[0]!
+      // A 3 axis setup facing +X first: the way the part faces where nothing is held.
+      await openPage({
+        draft: {
+          ...drawn,
+          setups: [
+            { ...held, id: 'f0', name: 'Folder 0', process: '3axis', direction: side },
+            { ...held, frames: [side] },
+          ],
+        },
+      })
+      fireEvent.click(within(planTree()).getByRole('radio', { name: 'Make Frame 1 active' }))
+      expect(viewer().viewDirection).toEqual(up)
+      fireEvent.click(card('Frame 1').getByRole('button', { name: 'Pick on part' }))
+      await clickPart(facePick(5, back))
+      setDirectionStaysOpen('Frame 1')
+      expect(viewer().viewDirection).toEqual(up)
     })
 
     it('keeps the colour picked for it as it turns, its pick moved to its new id', async () => {
@@ -13347,7 +14919,7 @@ describe('a 3+2 setup and its frames', () => {
       fireEvent.click(within(planTree()).getByRole('radio', { name: 'Make Frame 1 active' }))
       fireEvent.click(card('Frame 1').getByRole('button', { name: 'Pick on part' }))
       await clickPart(facePick(5, back))
-      fireEvent.click(footerButton('Set direction'))
+      setDirectionStaysOpen('Frame 1')
       expect(card('Frame 1').getByText('−Y')).toBeInTheDocument()
       expect(treeGlyphColor('Frame 1')).toBe('rgb(0, 0, 9)')
       // One write: the new id takes it, the old cleared.
@@ -13388,7 +14960,7 @@ describe('a 3+2 setup and its frames', () => {
           .getByRole('region', { name: 'Frame 2 details' })
           .querySelector<SVGElement>('header svg[style]')?.style.color
       expect(header()).toBe('rgb(0, 0, 14)')
-      fireEvent.click(footerButton('Set direction'))
+      setDirectionStaysOpen('Frame 2')
       expect(card('Frame 2').getByText('−Y')).toBeInTheDocument()
       expect(header()).toBe('rgb(0, 0, 14)')
     })

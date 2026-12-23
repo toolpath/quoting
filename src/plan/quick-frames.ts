@@ -1,5 +1,4 @@
 import {
-  applyDraftAction,
   frameDirectionsOf,
   frameIdOf,
   matchDirection,
@@ -27,9 +26,6 @@ export type StagedFrame =
   | { kind: 'setup'; setupId: string }
   /** A frame the setup has, removed with its features on Confirm. */
   | { kind: 'drop'; direction: PlanDirection }
-
-type Rules = Parameters<typeof applyDraftAction>[2]
-type Draft = Parameters<typeof applyDraftAction>[0]
 
 /** A click on a face staged: a frame facing it listed, or, one listed that way already, taken off. */
 export const stageFace = (
@@ -91,25 +87,6 @@ export const stagedActions = (
         : [],
   ),
 ]
-
-/** `actions` tried on `draft` in turn: the draft after, or the first refusal. */
-export const tryActions = <D extends Draft>(
-  draft: D,
-  actions: ReadonlyArray<DraftAction>,
-  rules: Rules,
-):
-  | { draft: D }
-  | { refused: Extract<ReturnType<typeof applyDraftAction>, { refused: unknown }>['refused'] } => {
-  let tried = draft
-  for (const action of actions) {
-    const result = applyDraftAction(tried, action, rules)
-    if ('refused' in result) {
-      return { refused: result.refused }
-    }
-    tried = result.draft
-  }
-  return { draft: tried }
-}
 
 /** The direction a staged frame faces: its face's, or the setup's it moves in. */
 export const stagedDirection = (

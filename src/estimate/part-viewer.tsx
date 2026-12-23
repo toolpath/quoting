@@ -173,6 +173,8 @@ interface PartViewerProps extends Pick<
   onInspectFeature?: ((pick: PartPick) => void) | undefined
   /** Where the stock's model stands (`useStockArtifacts`): marked on the Stock button. */
   stockStatus?: StockStatus | undefined
+  /** Why the toolbar's Arrows has nothing to draw now, greyed and said on its tip; null where it has. */
+  arrowsOff?: string | null | undefined
   playback?: Playback | undefined
   externalTransport?: boolean | undefined
   thumbnail?: boolean | undefined
@@ -330,6 +332,7 @@ const PartViewerBase: FC<PartViewerProps> = ({
   removalUpcoming,
   highlights,
   arrows,
+  arrowsOff,
   arrowColors,
   bouncingArrow,
   ownArrows,
@@ -945,6 +948,7 @@ const PartViewerBase: FC<PartViewerProps> = ({
             // Offered only where the page hands a vise, or none yet (null): greyed then.
             vise={fixtureGlb === undefined ? undefined : fixtureGlb !== null}
             arrows={arrows !== undefined || Boolean(tiltReach)}
+            arrowsOff={arrowsOff}
             onChange={changeTools}
             viewerRef={viewerRef}
             measurements={measurements.length}

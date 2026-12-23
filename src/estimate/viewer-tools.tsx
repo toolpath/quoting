@@ -14,7 +14,9 @@ import {
   type ViewerHandle,
 } from '@toolpath/viewer'
 import {
+  useId,
   useRef,
+  useState,
   type FC,
   type ReactElement,
   type ReactNode,
@@ -54,33 +56,64 @@ const ToolButton: FC<{
   /** Omitted for a button that does something rather than turning something on. */
   active?: boolean
   disabled?: boolean
+  /**
+   * Why it can do nothing now, said on its tip in place of its label: greyed as `disabled` is, but
+   * still focusable and described by the reason. A press opens the tip and does nothing else.
+   */
+  reason?: string | null | undefined
   onToggle: () => void
   children: ReactNode
-}> = ({ ref, label, active, disabled = false, onToggle, children }) => (
-  <Tooltip tip={label} side="top" sideOffset={8}>
-    <button
-      ref={ref}
-      type="button"
-      aria-label={label}
-      aria-pressed={active}
-      disabled={disabled}
-      onClick={onToggle}
-      className={cn(
-        'flex size-8 shrink-0 items-center justify-center rounded text-gray-300 transition-colors active:translate-y-px dark:text-zinc-400',
-        'outline-none focus-visible:ring-2 focus-visible:ring-info/75',
-        // Stays in place while there is nothing to do, rather than appearing under the pointer the
-        // moment there is: a bar that changes width as somebody measures is a bar that moves.
-        disabled && 'cursor-not-allowed opacity-40',
-        active
-          ? 'bg-white text-gray-600 shadow dark:bg-zinc-900 dark:text-zinc-100'
-          : !disabled &&
-              'hover:bg-white/40 hover:text-gray dark:hover:bg-zinc-900 dark:hover:text-zinc-100',
+}> = ({ ref, label, active, disabled = false, reason = null, onToggle, children }) => {
+  const off = disabled || reason !== null
+  const reasonId = useId()
+  // Opened by a press while it does nothing: a tap has no hover to show the reason on.
+  const [pressed, setPressed] = useState(false)
+  return (
+    <>
+      <Tooltip
+        tip={reason ?? label}
+        side="top"
+        sideOffset={8}
+        open={reason !== null && pressed ? true : undefined}
+        onOpenChange={(open, details) => {
+          if (!open && !(reason !== null && details.reason === 'trigger-press')) {
+            setPressed(false)
+          }
+        }}
+      >
+        <button
+          ref={ref}
+          type="button"
+          aria-label={label}
+          // Greyed, it reads as off, as it looks.
+          aria-pressed={active === undefined ? undefined : active && !off}
+          disabled={disabled}
+          aria-disabled={reason === null ? undefined : true}
+          aria-describedby={reason === null ? undefined : reasonId}
+          onClick={() => (reason === null ? onToggle() : setPressed(true))}
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded text-gray-300 transition-colors dark:text-zinc-400',
+            'outline-none focus-visible:ring-2 focus-visible:ring-info/75',
+            // Stays in place while there is nothing to do, rather than appearing under the pointer the
+            // moment there is: a bar that changes width as somebody measures is a bar that moves.
+            off ? 'cursor-not-allowed opacity-40' : 'active:translate-y-px',
+            active && !off
+              ? 'bg-white text-gray-600 shadow dark:bg-zinc-900 dark:text-zinc-100'
+              : !off &&
+                  'hover:bg-white/40 hover:text-gray dark:hover:bg-zinc-900 dark:hover:text-zinc-100',
+          )}
+        >
+          {children}
+        </button>
+      </Tooltip>
+      {reason === null ? null : (
+        <span id={reasonId} className="sr-only">
+          {reason}
+        </span>
       )}
-    >
-      {children}
-    </button>
-  </Tooltip>
-)
+    </>
+  )
+}
 
 /** What a package button calls itself now, read as its tip opens: the package words it by state. */
 const LabelOf: FC<{ source: RefObject<HTMLElement | null> }> = ({ source }) => (
@@ -250,6 +283,8 @@ export const ViewerTools: FC<{
    * none, no button.
    */
   arrows?: boolean | undefined
+  /** Why the Arrows button has nothing to draw now, greyed and said on its tip; null where it has. */
+  arrowsOff?: string | null | undefined
   onChange: (next: ViewerToolState) => void
   /** The viewer the camera buttons move, null until it has loaded. */
   viewerRef: RefObject<ViewerHandle | null>
@@ -281,6 +316,7 @@ export const ViewerTools: FC<{
   stockStatus,
   vise,
   arrows = false,
+  arrowsOff = null,
   onChange,
   viewerRef,
   measurements,
@@ -415,6 +451,7 @@ export const ViewerTools: FC<{
             <ToolButton
               label={ARROWS_TIP}
               active={state.arrows}
+              reason={arrowsOff}
               onToggle={() => onChange({ ...state, arrows: !state.arrows })}
             >
               <ArrowUpIcon className="size-5" aria-hidden />

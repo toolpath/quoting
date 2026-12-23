@@ -47,6 +47,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type FC,
   type FocusEvent,
   type ReactNode,
@@ -308,6 +309,8 @@ import { useRegionSession } from './use-region-session'
 import { AssemblyDefaults } from './assembly-defaults'
 import {
   AimBox,
+  AimRow,
+  type BackClick,
   CardHeader,
   ChoicePopup,
   FeatureBox,
@@ -331,9 +334,10 @@ import {
   stageDrop,
   stageFace,
   stageSetup,
-  tryActions,
   type StagedFrame,
 } from './quick-frames'
+import { editTogether, tryActions, type DraftStep } from './edit-together'
+import { newSetupSteps, previewNewSetup, type SetupSetting } from './new-setup'
 import { mergeThreadRefusals } from './thread-refusals'
 import { HolesBox, type HolesBoxActions, type HolesBoxView } from './holes-box'
 import { planActions } from './plan-actions'
@@ -371,6 +375,9 @@ import {
 } from './plan-words'
 import { facePaints, holePaints, unreachablePaints } from './face-colors'
 import { directionPaletteColor, hatchPlan, paintPlan } from './plan-paint'
+
+/** The id of a setup or frame a Z axis picked would add, as it is shown before Confirm adds it. */
+const AIMED = '\u0000aimed'
 
 /** A row of the Not machined list: faces nothing machines, or — `roughedIn` a setup — a feature roughed, not finished. */
 type ListRow = FaceGroup & { roughedIn?: number }
@@ -422,10 +429,12 @@ const EVERYWHERE: ReadingScope = { kind: 'all' }
 const REASON_MAX = 60
 
 /**
- * What a Z axis picked on the part is for (D-48): a new setup, after the setup named, else last.
+ * What a Z axis picked on the part adds (D-48): a setup, after the one named, else last, with the
+ * settings changed on its card before its axis is picked (D-90); or an empty frame of a 3+2 setup.
  */
-/** What a Z axis picked adds: a setup, after the one named; or an empty frame of a 3+2 setup. */
-type AddTarget = { afterId: string | null } | { frameOf: string }
+type AddTarget =
+  | { afterId: string | null; settings?: ReadonlyArray<SetupSetting> }
+  | { frameOf: string }
 
 /**
  * Why Review waits while another part's state keeps the assembly in Plan Part: that part by name,
@@ -778,6 +787,8 @@ const reviewPlanTour = (
 
 /** Said where holes can't be taken out of a group: splits are kept by the analysis that read them. */
 const NO_ANALYSIS_TO_SPLIT = 'Holes can be taken out of a group once the part is analyzed.'
+/** The toolbar's Arrows, with no setup or frame open to draw under a view but Directions (D-88). */
+const NO_ARROWS_TO_SHOW = 'No setup or frame open: open one, or view by Directions'
 
 /** Feature rows, each folder's feature once, in their order. */
 const uniqueRows = <R extends { setupId: string; tag: string }>(
@@ -1003,7 +1014,9 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
    * A setup whose direction is picked again on the part (Pick on part): the next arrow clicked is
    * its workholding orientation.
    */
-  const [tilting, setTilting] = useState<string | null>(null)
+  const [tiltingId, setTilting] = useState<string | null>(null)
+  // Picked in its own card (`folderCard`), so only while that is the one open.
+  const tilting = tiltingId === openId ? tiltingId : null
   /** Add frames on a 3+2 setup's card: the frames staged there, by its id (`quickFrame`). */
   const [stagedFrames, setStagedFrames] = useState<{
     setupId: string
@@ -1041,6 +1054,9 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
    * is too, until it unlocks.
    */
   const picking = !locked && (aiming || tilting !== null)
+  /** A Z axis picked for a new setup (Add setup), or for a new frame (Add frame). */
+  const addingSetup = aiming && tilting === null && !('frameOf' in adding)
+  const addingFrame = aiming && tilting === null && 'frameOf' in adding
   /**
    * Ignore is open. In Plan Part a click on the part ignores what it reads, held for Apply (MP-25);
    * in Review Plan it only shows what is ignored (D-65).
@@ -2516,14 +2532,24 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     clearFeature()
     setOpenId(PART_ROW, undefined, false)
   }
+  /** Inspect's prompt, where focus goes as a card's Confirm closes it (`closingOn`). */
+  const promptHeading = useRef<HTMLHeadingElement>(null)
   /**
-   * A card's Confirm (Create feature, Save, Take holes out, Ignore 2 regions…), in every card
-   * alike: done, the card closes; refused, it stays open.
+   * A card's Confirm (Create feature, Save, Take holes out, Ignore 2 regions…), in every card alike
+   * but a Z axis's (`confirmAim`): done, the card closes; refused, it stays open. The footer goes
+   * with the card: the focus it held goes to the prompt in the card's place, so the keys go on.
    */
   const closingOn = (done: () => boolean) => () => {
-    if (done()) {
-      closeCard()
+    if (!done()) {
+      return
     }
+    closeCard()
+    // Once the prompt is drawn, and only where the focus went with the footer.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) {
+        promptHeading.current?.focus()
+      }
+    })
   }
   /**
    * The faces ignored as applied: the constraints Toolpath's plan is made from, which Review Plan
@@ -2776,6 +2802,8 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     // Ignore only shows, so Plan Part never opens on an Ignore it did not open (D-65): it opens on
     // the part's details, as the page does (D-28).
     setOpenIdState(view === 'constraints' ? PART_INFO : PART_ROW)
+    // A Z axis picked again goes with its card: nothing is held then (D-34).
+    setTilting(null)
     setHeldId(null)
     setPressedRow(null)
     if (view === 'constraints') {
@@ -2898,7 +2926,12 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     openSetup: number | null
     aiming: boolean
     tilting: string | null
+    adding: AddTarget
+    /** The setup the person added since, and the mode its card is left in: its card stays (D-90). */
+    added: { id: string; mode: SelectionMode } | null
   } | null>(null)
+  /** Whether Add setup's box is open because the tour's step opened it (`tourOpenedAim`). */
+  const tourAimed = useRef(false)
   const rememberForTour = () => {
     if (tourBefore.current?.view !== view) {
       tourBefore.current = {
@@ -2911,9 +2944,16 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
         openSetup,
         aiming,
         tilting,
+        adding,
+        added: null,
       }
     }
   }
+  /**
+   * Add setup's box open because the tour opened it, not the person: a pick in it waits for Confirm,
+   * so the tour adds, asks and undoes nothing (D-90).
+   */
+  const tourOpenedAim = () => tourAimed.current && addingSetup
   /** The row a tour opens: the one open, else the first with region tools (D-27). */
   // A setup: every setup's card shows Selection Mode.
   const toursIn = (folder: PlanSetupView) => !folder.parentId
@@ -2958,21 +2998,18 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
         return
       }
       rememberForTour()
-      // As Add folder opens it; a tilt's box, open already, is the same box.
+      // As Add folder opens it, for a new setup last; a tilt's box, open already, is the same box.
       if (!aiming && tilting === null) {
+        tourAimed.current = true
+        setMachineRefusal(null)
+        setAdding({ afterId: null })
         setAiming(true)
       }
     },
     leaveAim: () => {
-      const before = tourBefore.current
       // Only a box the tour opened, and never with a pick in it: that is staged work (D-34).
-      if (
-        before?.view === view &&
-        !before.aiming &&
-        before.tilting === null &&
-        aiming &&
-        !isStaged(session.staged)
-      ) {
+      if (tourOpenedAim() && !isStaged(session.staged)) {
+        tourAimed.current = false
         setAiming(false)
       }
     },
@@ -3003,6 +3040,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     end: () => {
       const before = tourBefore.current
       tourBefore.current = null
+      tourAimed.current = false
       if (!before || before.view !== view) {
         return
       }
@@ -3019,10 +3057,21 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
         if (isStaged(session.staged)) {
           return
         }
+        // A setup added since, still there, keeps its card open to work on, in place of what was
+        // open before it (D-90).
+        const { added } = before
+        if (added && draft?.setups.some((setup) => setup.id === added.id)) {
+          setOpenId(added.id)
+          clearFeature()
+          session.setMode(added.mode)
+          return
+        }
         setOpenIdState(before.openId)
         setHeldId(before.heldId)
         setAiming(before.aiming)
         setTilting(before.tilting)
+        // A new setup's card as it was, the settings held on it included.
+        setAdding(before.adding)
         session.setMode(before.mode)
         select.restore(before.feature)
       }
@@ -4039,6 +4088,10 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
       const setup =
         was.parentId === null ? undefined : folders.find((folder) => folder.id === was.parentId)
       setOpenIdState(setup ? setup.id : PART_ROW)
+      // Its Z axis being picked again in its card goes with it: nothing is held then (D-34).
+      if (tilting === openId) {
+        setTilting(null)
+      }
     }
     seenFolders.current = folders
     const moved = followOwn()
@@ -4275,7 +4328,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
           const hidden =
             isolatedTag !== null && !partRules.regionsOf(isolatedTag).includes(pick.region)
           if (!pick.modifiers.secondary && !hidden) {
-            session.pickAxis(pick.region, pick.faceAxis ?? null)
+            pickAxisOf(pick.region, pick.faceAxis ?? null)
           }
           return
         }
@@ -4458,16 +4511,8 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
           ]
         : []),
     ]
-    const tried = tryActions(draft, removals, partRules)
-    if ('refused' in tried) {
-      refuse(refusalText(tried.refused, { setups: draft.setups, maxTiltOf: partRules.maxTiltOf }))
+    if (!editSteps(removals)) {
       return
-    }
-    const coalesce = crypto.randomUUID()
-    for (const action of removals) {
-      if (refuseIf(editPlan(action, { coalesce }))) {
-        return
-      }
     }
     setPicked(new Set())
     // The nearest row the open one was in that survives opens, or the part (FLD14).
@@ -4961,30 +5006,49 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
           pickedDirection(session.axis),
         )
       : null
+  /** The edit a frame's direction picked makes: an empty frame turned, or a new empty one (D-48). */
+  const frameAimAction = (
+    { setup, frame }: NonNullable<typeof frameAim>,
+    direction: PlanDirection,
+  ): DraftAction =>
+    frame
+      ? { kind: 'setFrameDirection', setupId: setup.id, from: frame, to: direction }
+      : { kind: 'addFrame', setupId: setup.id, direction }
+  /** The setup a new one goes after, copying it; null for last. */
+  const addingAfter = 'afterId' in adding ? adding.afterId : null
   /**
-   * The edit a Z axis picked makes (D-48): a setup's direction picked again (`tilting`), an empty
-   * frame's turned, a new empty frame, or a new setup — after the one named, copying it, else last;
-   * `id` names what it adds.
+   * The setup Add setup makes, while its Z axis is picked, and the settings held on its card it
+   * takes on the draft as it is now (`previewNewSetup`); null where no setup can be added.
    */
-  const aimAction = (direction: PlanDirection, id: string): DraftAction => {
-    if (frameAim) {
-      const setupId = frameAim.setup.id
-      return frameAim.frame
-        ? { kind: 'setFrameDirection', setupId, from: frameAim.frame, to: direction }
-        : { kind: 'addFrame', setupId, direction }
-    }
-    if (tilting) {
-      return { kind: 'setDirection', setupId: tilting, direction }
-    }
-    const after =
-      draft?.setups.findIndex((each) => 'afterId' in adding && each.id === adding.afterId) ?? -1
-    return {
-      kind: 'addSetup',
-      direction,
-      id,
-      ...(after >= 0 ? { index: after + 1 } : {}),
-    }
-  }
+  const newSetup = useMemo(
+    () =>
+      addingSetup && draft
+        ? previewNewSetup(
+            draft,
+            { id: AIMED, afterId: addingAfter, settings: adding.settings ?? [] },
+            partRules,
+          )
+        : null,
+    [addingSetup, draft, adding, addingAfter, partRules],
+  )
+  /** The settings held on a new setup's card, made with it (D-90): none for anything else. */
+  const heldSettings = newSetup?.settings ?? []
+  /**
+   * Every edit a Z axis picked makes, in one step (D-48): a frame's (`frameAimAction`), a setup's
+   * direction picked again (`tilting`), or a new setup with the settings held on its card
+   * (`newSetupSteps`); `id` names what it adds.
+   */
+  const aimActions = (direction: PlanDirection, id: string): Array<DraftStep<PlanDraft>> =>
+    frameAim
+      ? [frameAimAction(frameAim, direction)]
+      : tilting
+        ? [{ kind: 'setDirection', setupId: tilting, direction }]
+        : newSetupSteps(draft?.setups ?? [], {
+            id,
+            afterId: addingAfter,
+            settings: heldSettings,
+            direction,
+          })
   /**
    * The row facing a direction already (D-52), as the picked edit tried on the draft finds it: a
    * direction is cut once in each group of setups on one machine, crib and workholding. Snapped to the part's own
@@ -5010,35 +5074,72 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
       const known = draft.setups.map((each) => each.direction)
       const snapped = matchDirection(known, direction)
       const way = snapped.index >= 0 ? snapped.direction : direction
-      const tried = applyDraftAction(draft, aimAction(way, 'aim-probe'), partRules)
+      const tried = tryActions(draft, aimActions(way, 'aim-probe'), partRules)
       const why = 'refused' in tried ? tried.refused : null
       return why?.kind === 'directionTaken' || why?.kind === 'directionsJoined' ? why.setup : null
     },
-    // `aimAction` reads what is picked for, which these name.
+    // `aimActions` reads what is picked for, which these name, and the settings held with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [draft, tilting, adding, partRules, frameAim],
+    [draft, tilting, adding, partRules, frameAim, newSetup],
   )
   const aimTaken = aimMatch ? facingAlready(aimMatch.direction) : null
   /**
-   * The colour a picked direction gives the row it makes or turns, as the folder card shows it
-   * while it is picked (D-56): the row's own once it is in (`rowColorsOf` of the setups as they
-   * would be) — a new setup's, a new or turned frame's, or a setup turned.
+   * The Z axis being picked as its row shows it (`AimRow`), in `color` once picked: with `prompt`
+   * in a box of its own, or in a card, where an axis picked again shows the one it has (`current`)
+   * till a face is picked.
    */
-  const aimColorOf = (direction: PlanDirection): number | null => {
-    if (!draft) {
+  const aimRow = (
+    rowLabel: string,
+    color: string | undefined,
+    prompt = false,
+    current?: PlanDirection,
+  ) => (
+    <AimRow
+      rowLabel={rowLabel}
+      direction={aimMatch && session.axis ? pickLabel(session.axis) : null}
+      color={color}
+      onFlip={session.flipAxis}
+      miss={session.axisMiss}
+      // Opening it ends the picking (`setOpenId`).
+      taken={aimTaken ? { name: aimTaken.name, onOpen: () => setOpenId(aimTaken.id) } : null}
+      nudging={session.nudging}
+      prompt={prompt}
+      current={current ? directionName(current) : undefined}
+    />
+  )
+  /** The footer of a Z axis being picked, for what it is picked for. */
+  const aimFooterFor = (aim: AimFor) =>
+    aimFooter(aim, session.axis !== null, aimTaken?.name ?? null)
+  /**
+   * The draft as Confirm would make it from the Z axis picked (`aimActions`), a row it adds under
+   * `AIMED`: null before a pick, or where the plan refuses it. Worked out once a pick, not on every
+   * render (a hover).
+   */
+  const aimedDraft = useMemo(
+    () => {
+      if (!draft || !aimMatch) {
+        return null
+      }
+      const tried = tryActions(draft, aimActions(aimMatch.direction, AIMED), partRules)
+      return 'refused' in tried ? null : tried.draft
+    },
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `aimMatch` and `aimActions` are new each render; they read the pick, the model, what it is picked for and the settings held, which these name
+    [draft, session.axis, model, tilting, adding, aiming, partRules, newSetup],
+  )
+  /**
+   * The colour the picked direction gives the row it makes or turns, as the card shows it while it
+   * is picked (D-56): the row's own once it is in (`rowColorsOf` of the setups as they would be,
+   * `aimedDraft`) — a new setup's, a new or turned frame's, or a setup turned — the picks as they would
+   * follow it (`pickMovesOf`).
+   */
+  const aimColor = (() => {
+    if (!draft || !aimedDraft || !aimMatch) {
       return null
     }
-    // The draft as Confirm would make it, the new row where Confirm puts it, a turned frame in its
-    // place, and the picks as they would follow it (`pickMovesOf`).
-    const aimed = '\u0000aimed'
-    const tried = applyDraftAction(draft, aimAction(direction, aimed), partRules)
-    if ('refused' in tried) {
-      return null
-    }
-    const after = tried.draft.setups
+    const after = aimedDraft.setups
     const moved = pickMovesOf(draft.setups, after, rowPicks).reduce(withPickMove, rowPicks)
     const aimedSetup = frameAim ? after.find((setup) => setup.id === frameAim.setup.id) : undefined
-    const key = aimedSetup ? rowColorKey(aimedSetup, direction) : (tilting ?? aimed)
+    const key = aimedSetup ? rowColorKey(aimedSetup, aimMatch.direction) : (tilting ?? AIMED)
     return (
       rowColorsOf(
         after.map(rowSetupFrom),
@@ -5047,8 +5148,9 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
         directionIndex,
       ).get(key) ?? null
     )
-  }
-  const aimColor = aimMatch && session.axis ? aimColorOf(aimMatch.direction) : null
+  })()
+  /** `aimColor` as CSS: the colour a box or card being picked in is drawn in. */
+  const aimCss = aimColor !== null ? cssColor(aimColor) : undefined
   // After confirmation, draw the open folder's direction while Toolpath has no arrow for it: never a
   // frame's, a 3+2 setup's, whose reach is drawn instead.
   const openPending =
@@ -5100,19 +5202,21 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
   /**
    * A 3+2 setup card's Add frames: the frames it has (Edit, Remove), those staged, each named as it
    * will be once added, the prompt for a face a setup already faces, and the 3 axis setups with
-   * features it can take in as frames.
+   * features it can take in as frames — `within` the draft, or as its machine Z picked would make it.
    */
-  const addFramesOf = (setup: DraftSetup): AddFramesView => {
-    const preview = draft
-      ? tryActions(draft, stagedActions(framesStaged, setup.id), partRules)
+  const addFramesOf = (setup: DraftSetup, within: PlanDraft | null = draft): AddFramesView => {
+    // Its frames as `within` has them: a machine Z picked again turns them too (`setDirection`).
+    const framed = within?.setups.find((each) => each.id === setup.id) ?? setup
+    const preview = within
+      ? tryActions(within, stagedActions(framesStaged, setup.id), partRules)
       : null
-    const landed = preview && 'draft' in preview ? preview.draft : draft
+    const landed = preview && 'draft' in preview ? preview.draft : within
     const after = landed?.setups.find((each) => each.id === setup.id)
-    const setups = draft?.setups ?? []
+    const setups = within?.setups ?? []
     // Each frame in its row's colour, those listed as they will be once added (`rowColorIn`).
     const colorFor = (direction: PlanDirection) =>
       cssColor(rowColorIn(landed?.setups ?? setups, setup.id)(direction))
-    const existing = frameDirectionsOf(setup).map((direction, index) => {
+    const existing = frameDirectionsOf(framed).map((direction, index) => {
       const held = locate(setups, frameIdOf(setup.id, direction))?.frame?.features.length ?? 0
       return {
         key: JSON.stringify(direction),
@@ -5160,7 +5264,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
       if (frame) {
         return stagedDirection(frame, setups)
       }
-      return frameDirectionsOf(setup).find((each) => JSON.stringify(each) === key) ?? null
+      return frameDirectionsOf(framed).find((each) => JSON.stringify(each) === key) ?? null
     }
     return {
       tilt: tiltStateOf(setup),
@@ -5269,7 +5373,33 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
         colorOf({ direction, directionIndex: directionIndex(direction), setupId })
       )
     }
+  /**
+   * The 3+2 setup whose machine Z is picked: as Confirm would leave it once a face is picked
+   * (`aimedDraft`). Till then one picked again is as it is held, and a new one, facing no way yet,
+   * is none. Null for a 3 axis setup's Z axis, or a frame's.
+   */
+  const zAimed =
+    picking && !frameAim
+      ? ((aimedDraft ?? draft)?.setups.find(
+          (each) => each.id === (tilting ?? AIMED) && each.process === '3+2',
+        ) ?? null)
+      : null
   const reachAimed = (() => {
+    // A 3+2 setup's machine Z picked, a new setup's or one picked again: its reach round it, its line in the colour picked, its
+    // frames as Confirm leaves them.
+    if (zAimed) {
+      // Its frames in the colours the card lists them in (`addFramesOf`).
+      const colorIn = rowColorIn((aimedDraft ?? draft)?.setups ?? [], zAimed.id)
+      return tiltReachOf(zAimed, framesOf(zAimed), {
+        maxTiltOf: partRules.maxTiltOf,
+        colorOf: (way) =>
+          aimMatch && aimColor !== null && sameDirection(way, aimMatch.direction)
+            ? aimColor
+            : colorIn(way),
+        // Drawn with the toolbar's Arrows off too, as a frame's is (below).
+        picking: true,
+      })
+    }
     if (!picking || !frameAim) {
       return null
     }
@@ -5406,9 +5536,9 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     reachNow && standsOut >= 0 ? { ...reachNow, open: standsOut } : reachNow,
   )
   // A 3+2 setup's machine Z and frames are lines on its reach, never arrows: an arrow of its own
-  // only for a setup's Z axis picked, or a direction pending.
+  // only for a 3 axis setup's Z axis picked, a new one's or one picked again, or a direction pending.
   const ownArrowsNow =
-    picking && !frameAim && aimMatch && aimColor !== null
+    picking && !frameAim && !zAimed && aimMatch && aimColor !== null
       ? [{ direction: aimMatch.direction, color: aimColor, index: -1 }]
       : openPending
         ? [
@@ -5445,6 +5575,12 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
       [picking, reaching, selectedDirection, arrows, bouncingArrow, setupArrowsHidden],
     ),
   )
+  /**
+   * Why the toolbar's Arrows has nothing it could draw: every setup's hidden, and no feature
+   * selected to draw the way of (D-88). A row pointed at still bounces its own, for a moment.
+   */
+  const arrowsOff =
+    !picking && setupArrowsHidden && selectedDirection < 0 ? NO_ARROWS_TO_SHOW : null
   /** The faces the model is painted from, as the view reads them. */
   const paintFaces = (view === 'results' ? resultCoverage : coverage)?.faces ?? null
   const editingRow = session.editing !== null
@@ -6640,6 +6776,84 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
       thread: tag ? threadOf(tag, selectedGroup) : null,
     }
   })()
+  /**
+   * A setup's settings on its card (`SetupSettings`, its machine and crib by `SetupMachine`), each
+   * change an edit of the setup as it is when made (`SetupSetting`), carried out by `make` — at once
+   * on a setup's own card, held on a new setup's (D-90) — with the name of a machine chosen, for its
+   * refusal. A machine change refused is said under its Machine (`machineRefusal`).
+   */
+  const settingsOf = (
+    setup: DraftSetup,
+    make: (setting: SetupSetting, machine?: string) => void,
+    card: Pick<
+      ComponentProps<typeof SetupSettings>,
+      'color' | 'analysis' | 'onFlip' | 'onPick' | 'onAnalyze' | 'zAxis'
+    >,
+  ) => {
+    const machine = machineOf(setup.machineProfileId)
+    return (
+      <SetupSettings
+        setup={setup}
+        machineFields={
+          <SetupMachine
+            setup={setup}
+            profiles={partProfiles}
+            materialId={draft?.inputs.materialId ?? null}
+            disabled={locked}
+            // Said only while the draft is the one it was refused on: any edit or Undo clears it.
+            refused={
+              machineRefusal?.setupId === setup.id && machineRefusal.on === draft
+                ? machineRefusal.text
+                : null
+            }
+            onMachine={(chosen) =>
+              make(
+                (setupId) => ({
+                  kind: 'setMachine',
+                  setupId,
+                  machineProfileId: chosen?.id ?? '',
+                  processes: chosen?.processes ?? SETUP_PROCESSES,
+                }),
+                chosen?.name,
+              )
+            }
+            onToolCrib={(toolCrib) =>
+              make((setupId) => ({ kind: 'setToolCrib', setupId, toolCrib }))
+            }
+          />
+        }
+        machine={machine && { name: machine.name, processes: machine.processes }}
+        onWorkholding={
+          locked
+            ? undefined
+            : (workholding) =>
+                make((setupId, now) => ({
+                  kind: 'setWorkholding',
+                  setupId,
+                  workholding,
+                  processes: processesOf(now),
+                }))
+        }
+        onViseGrip={
+          locked
+            ? undefined
+            : (viseGrip) => make((setupId) => ({ kind: 'setViseGrip', setupId, viseGrip }))
+        }
+        onProcess={
+          locked
+            ? undefined
+            : (process) =>
+                make((setupId, now) => ({
+                  kind: 'setProcess',
+                  setupId,
+                  process,
+                  processes: processesOf(now),
+                }))
+        }
+        {...card}
+      />
+    )
+  }
   const folderCard = (() => {
     if (!open || !openAt || !draft) {
       return null
@@ -6655,7 +6869,6 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     const color = cssColor(
       colorOf({ direction, directionIndex: directionIndex(direction), setupId: setup.id }),
     )
-    const machine = machineOf(setup.machineProfileId)
     const count = (frame ?? setup).features.length
     const subtitle = `${level === 'frame' ? 'Frame' : 'Setup'} · ${
       count === 0 ? 'no features' : plural(count, 'feature')
@@ -6665,6 +6878,8 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
       ? undefined
       : () => {
           if (!held()) {
+            // A question left about an earlier face clicked is not about this pick.
+            setFramePrompt(null)
             setTilting(open.id)
           }
         }
@@ -6690,89 +6905,53 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     const tiltedSetup = !frame && setup.process === '3+2'
     /** Its card adds frames (`quickFrame`), but for an edit open in it, whose box it shows. */
     const framesCard = tiltedSetup && !locked && !session.editing && !session.group
+    /**
+     * Its Z axis picked again in its own card (Pick on part, or its section pressed): the section
+     * live, its row filled from the face clicked, the one it has shown till then; Selection Mode or
+     * Frames idle until pressed.
+     */
+    const zPicking = !locked && tilting === open.id
+    const zAxis = zPicking
+      ? aimRow(
+          frame ? 'Tool Z' : 'Part side facing up',
+          aimCss ?? color,
+          false,
+          frame?.direction ?? setup.direction,
+        )
+      : undefined
+    /** Its features worked on here: its own box, or its Z axis picked in it. */
+    const worksHere = box === 'folder' || zPicking
     const settings = frame ? (
       <FrameSettings
         frame={frame}
         color={color}
         // An empty frame's direction is picked again on the part; one with features keeps it.
         onPick={frame.features.length === 0 ? pick : undefined}
+        zAxis={zAxis}
       />
     ) : (
-      <SetupSettings
-        setup={setup}
-        machineFields={
-          <SetupMachine
-            setup={setup}
-            profiles={partProfiles}
-            materialId={draft.inputs.materialId}
-            disabled={locked}
-            // Said only while the draft is the one it was refused on: any edit or Undo clears it.
-            refused={
-              machineRefusal?.setupId === setup.id && machineRefusal.on === draft
-                ? machineRefusal.text
-                : null
-            }
-            onMachine={(chosen) => {
-              const done = editPlan(
-                {
-                  kind: 'setMachine',
-                  setupId: setup.id,
-                  machineProfileId: chosen?.id ?? '',
-                  processes: chosen?.processes ?? SETUP_PROCESSES,
-                },
-                chosen ? { machine: chosen.name } : {},
-              )
-              askTiltAfter(done)
-              setMachineRefusal(
-                done && 'refused' in done
-                  ? { setupId: setup.id, text: done.refused, on: draft }
-                  : null,
-              )
-            }}
-            onToolCrib={(toolCrib) =>
-              refuseIf(editPlan({ kind: 'setToolCrib', setupId: setup.id, toolCrib }))
-            }
-          />
-        }
-        machine={machine && { name: machine.name, processes: machine.processes }}
-        color={color}
-        analysis={analysis}
-        onWorkholding={
-          locked
-            ? undefined
-            : (workholding) =>
-                refuseIf(
-                  editPlan({
-                    kind: 'setWorkholding',
-                    setupId: setup.id,
-                    workholding,
-                    processes: processesOf(setup),
-                  }),
-                )
-        }
-        onViseGrip={
-          locked
-            ? undefined
-            : (viseGrip) => refuseIf(editPlan({ kind: 'setViseGrip', setupId: setup.id, viseGrip }))
-        }
-        onProcess={
-          locked
-            ? undefined
-            : (process) => {
-                const done = editPlan({
-                  kind: 'setProcess',
-                  setupId: setup.id,
-                  process,
-                  processes: processesOf(setup),
-                })
-                askTiltAfter(done)
-                return refuseIf(done)
-              }
-        }
-        onFlip={flip}
-        onPick={pick}
-        onAnalyze={onAnalyze}
-      />
+      settingsOf(
+        setup,
+        // At once, as one undo step each: a machine refused said under its Machine.
+        (setting, chosen) => {
+          const action = setting(setup.id, setup)
+          const done = editPlan(action, chosen ? { machine: chosen } : {})
+          // A 3+2 setup's tilt asked for as the draft shows a machine or process changed.
+          if (action.kind === 'setMachine' || action.kind === 'setProcess') {
+            askTiltAfter(done)
+          }
+          if (action.kind === 'setMachine') {
+            setMachineRefusal(
+              done && 'refused' in done
+                ? { setupId: setup.id, text: done.refused, on: draft }
+                : null,
+            )
+          } else {
+            refuseIf(done)
+          }
+        },
+        { color, analysis, onFlip: flip, onPick: pick, onAnalyze, zAxis },
+      )
     )
     // Each overlap in the colour of the setup it comes from.
     const overlaps = session.overlaps.map((line) => ({
@@ -6842,10 +7021,27 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
             : undefined
         }
         settings={settings}
-        // A 3+2 setup's card adds frames by a click (`quickFrame`), in place of Selection Mode.
-        addFrames={box === 'folder' && framesCard ? addFramesOf(setup) : undefined}
+        zPick={
+          zPicking
+            ? {
+                onBack: () => leaveZPick(),
+                footer: aimFooterFor(frame ? 'turnFrame' : 'face'),
+                onDiscard: session.discard,
+                // A card's Z axis picked again keeps the card open on the setup or frame, as every
+                // Z axis Confirm does (D-91). (Called late: `confirmAim` is declared below.)
+                onConfirm: () => confirmAim(),
+              }
+            : undefined
+        }
+        // A 3+2 setup's card adds frames by a click (`quickFrame`), in place of Selection Mode: what
+        // it could take in as its machine Z picked again would face, once picked.
+        addFrames={
+          worksHere && framesCard
+            ? addFramesOf(setup, zPicking && aimedDraft ? aimedDraft : draft)
+            : undefined
+        }
         tools={
-          box === 'folder' && !framesCard
+          worksHere && !framesCard
             ? {
                 mode: session.mode,
                 onMode: (mode: SelectionMode) => {
@@ -6875,8 +7071,6 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
       />
     )
   })()
-  const tilted = tilting ? (folders.find((folder) => folder.id === tilting) ?? null) : null
-  const tiltedColor = tilted ? viewColorOf(tilted) : null
   /** Stop picking a Z axis: the pick goes, and the box with it. */
   const stopAiming = () => {
     session.discard()
@@ -6949,6 +7143,14 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     setStagedFrames({ setupId: setup.id, frames: next })
   }
   /**
+   * `steps` made in one undo step, all tried first (`editTogether`): the last one's result; null
+   * where one was refused, said at the pointer, or nothing could be changed.
+   */
+  const editSteps = (steps: ReadonlyArray<DraftStep<PlanDraft>>): EditPlanResult | null =>
+    draft
+      ? (editTogether(steps, { draft, rules: partRules, editPlan, refuse })?.done ?? null)
+      : null
+  /**
    * A face of 3+2 setup `setup` clicked on its card that its frame facing `way` faces already: the
    * feature the setup holds there (`readings`, the frame's own first) selected, as its row in the
    * tree selects it, its frame's line drawn alone; else that frame shown, standing out on the whole
@@ -6979,37 +7181,36 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
    * Confirm on a 3+2 setup's card: the frames listed added, in one undo step. True where they were.
    */
   const confirmFrames = (setup: DraftSetup): boolean => {
-    if (!draft || framesStaged.length === 0) {
+    if (framesStaged.length === 0 || !editSteps(stagedActions(framesStaged, setup.id))) {
       return false
-    }
-    const actions = stagedActions(framesStaged, setup.id)
-    const tried = tryActions(draft, actions, partRules)
-    if ('refused' in tried) {
-      refuse(refusalText(tried.refused, { setups: draft.setups, maxTiltOf: partRules.maxTiltOf }))
-      return false
-    }
-    const coalesce = crypto.randomUUID()
-    for (const action of actions) {
-      if (refuseIf(editPlan(action, { coalesce }))) {
-        return false
-      }
     }
     clearAddFrames()
     return true
   }
   /**
-   * Confirm a Z axis (D-54): a new setup facing it, opened on its details, or a setup's direction
-   * picked again — each one undo step — and Toolpath asked to analyze a direction it has not (D-49).
+   * Confirm a Z axis (D-54), each one undo step: a new setup or frame facing it, or a setup's or
+   * frame's direction picked again. Unlike every other Confirm (D-87), it leaves the card open on
+   * that setup or frame, to be worked on (Paul), a feature selected before put down. Toolpath is
+   * asked to analyze a direction it has not (D-49).
    */
   const confirmAim = () => {
     if (!aimMatch || aimTaken) {
       return
     }
     const { direction } = aimMatch
+    // The way it faces already, picked again, or a hair off it (`matchDirection`): nothing to change,
+    // the picking ends.
+    const facing =
+      frameAim?.frame ?? draft?.setups.find((each) => each.id === tilting)?.direction ?? null
+    if (facing && matchDirection([facing], direction).index >= 0) {
+      clearFeature()
+      stopAiming()
+      return
+    }
     // A frame added or turned: opened at its direction as stored. Never an analysis to ask for.
     if (frameAim) {
       const { setup, frame: turned } = frameAim
-      const done = editPlan(aimAction(direction, ''))
+      const done = editPlan(frameAimAction(frameAim, direction))
       if (refuseIf(done) || !done || 'refused' in done) {
         return
       }
@@ -7019,84 +7220,229 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
         ? frameDirectionsOf(setup).findIndex((each) => sameDirection(each, turned))
         : frames.length - 1
       const landed = frames[place]
-      // An empty frame turned keeps the colour picked for it (`pickMovesOf`, below).
+      // Opened at its id as stored, a frame added or turned alike, in place of a feature selected
+      // before the picking: the part held as its setup holds it. An empty frame turned keeps the
+      // colour picked for it (`pickMovesOf`, below).
       if (landed) {
+        clearFeature()
         arrive(frameIdOf(setup.id, landed))
       }
       stopAiming()
       return
     }
     // A setup added or turned: one a 3+2 setup needs the tilt for, asked as the draft shows it
-    // (`askTiltAfter`).
+    // (`askTiltAfter`). A setup turned stays open on its card, in place of a feature
+    // selected while it was picked.
     if (tilting) {
-      if (tilt(tilting, direction)) {
-        analyze(direction)
-        stopAiming()
+      if (!tilt(tilting, direction)) {
+        return
       }
+      clearFeature()
+      analyze(direction)
+      stopAiming()
       return
     }
-    const id = crypto.randomUUID()
-    const added = editPlan(aimAction(direction, id))
-    askTiltAfter(added)
-    if (refuseIf(added)) {
-      return
-    }
-    // Opening it ends the picking (`setOpenId`).
-    arrive(id)
-    analyze(direction)
+    addSetupFacing(direction)
   }
-  /** What the pick is for, as its box and footer name it. */
-  const aimFor: AimFor = frameAim
-    ? frameAim.frame
-      ? 'turnFrame'
-      : 'addFrame'
-    : tilted
-      ? 'face'
-      : 'add'
+  /**
+   * A new setup facing `direction`, with the settings held on its card, in one undo step (D-90):
+   * opened on its card, its clicks Selection Mode's (Frames' on a 3+2 setup), and Toolpath asked to
+   * analyze a direction it has not (D-49). Whether it was added.
+   */
+  const addSetupFacing = (direction: PlanDirection): boolean => {
+    const id = crypto.randomUUID()
+    // One a 3+2 setup needs the tilt for, asked as the draft shows it (`askTiltAfter`).
+    const added = editSteps(aimActions(direction, id))
+    askTiltAfter(added)
+    if (!added) {
+      return false
+    }
+    // Opened, to be worked on (Paul), in place of a feature selected before the picking; opening
+    // it ends the picking (`setOpenId`).
+    clearFeature()
+    arrive(id)
+    // A tour ending leaves it open.
+    if (tourBefore.current) {
+      tourBefore.current.added = { id, mode: tourBefore.current.mode }
+    }
+    analyze(direction)
+    return true
+  }
+  /**
+   * A face clicked while a Z axis is picked (D-48). On a new setup's card, a flat face read as one
+   * of the part's directions Toolpath has analyzed, and no other setup faces, adds the setup at once
+   * (D-90) — or, refused, says why at the pointer, leaving nothing picked. Any other is a pick, for
+   * its Confirm: a round face's (a hole's), read from the end facing the camera, so Flip can turn it
+   * first (D-51); one along a direction not analyzed yet, or none of the part's, so a stray click
+   * never asks Toolpath for an analysis; and any in the box the tour opened, so the tour changes
+   * nothing.
+   */
+  const pickAxisOf = (region: number, faceAxis: FaceAxis | null) => {
+    if (newSetup && faceAxis?.kind === 'plane' && model && !tourOpenedAim()) {
+      const match = matchDirection(model.candidateDirections, faceAxis.direction)
+      if (
+        match.index >= 0 &&
+        analysisOf(match.direction) === 'analyzed' &&
+        !facingAlready(match.direction)
+      ) {
+        addSetupFacing(match.direction)
+        return
+      }
+    }
+    session.pickAxis(region, faceAxis)
+  }
+  /**
+   * A click in Selection Mode or Frames while a setup's or frame's Z axis is picked again in its
+   * card; true where the control clicked goes on to do its own work. The pick is made only by its
+   * Confirm: one staged holds (D-34); with none the picking stops, the control going on.
+   */
+  const leaveZPick = (): boolean => {
+    if (session.axis !== null) {
+      session.hold()
+      return false
+    }
+    stopAiming()
+    return true
+  }
+  /**
+   * A click in a new setup's Selection Mode or Frames with a pick that waits (D-90); true where the
+   * control clicked goes on to do its own work. The setup is added the way picked and its own card
+   * goes on, live where clicked, a Selection Mode control doing its work too (a mode, On overlap).
+   * A pick another setup faces holds (D-34). In Frames, whose controls are the stand-in's, no
+   * control's own work is done, and a Show… adds nothing.
+   */
+  const addFromBack = ({ frames, preview }: BackClick): boolean => {
+    if (!aimMatch || aimTaken) {
+      session.hold()
+      return false
+    }
+    return !preview && addSetupFacing(aimMatch.direction) && !frames
+  }
+  /**
+   * A new setup's card, the one it is made in (Add setup): a setup's card whole, as `addSetup` will
+   * make it (`newSetup`), its Machine Z axis live. Its settings change from the start, held till it
+   * is added (D-90). A pick that waits is added by Add setup or by a click in Selection Mode or
+   * Frames; added either way, the new setup's card stays open to work on.
+   */
+  const newSetupCard = (() => {
+    if (!newSetup || !draft) {
+      return null
+    }
+    const { setup } = newSetup
+    const color = aimCss
+    /** A setting changed: held for the setup's adding, tried first as it will be made. */
+    const holdSetting = (setting: SetupSetting, machine?: string) => {
+      const settings = [...heldSettings, setting]
+      const tried = tryActions(
+        draft,
+        newSetupSteps(draft.setups, { id: AIMED, afterId: addingAfter, settings }),
+        partRules,
+      )
+      if ('refused' in tried) {
+        const text = refusalText(tried.refused, {
+          machine,
+          setups: tried.on.setups,
+          maxTiltOf: partRules.maxTiltOf,
+        })
+        // A machine refused is said under its Machine, as on a setup's own card.
+        if (setting(AIMED, setup).kind === 'setMachine') {
+          setMachineRefusal({ setupId: AIMED, text, on: draft })
+        } else {
+          refuse(text)
+        }
+        return
+      }
+      setMachineRefusal(null)
+      setAdding((was) => ('afterId' in was ? { ...was, settings } : was))
+    }
+    /** Its footer: Add setup adds it, the new setup's card staying open to work on (D-90). */
+    const ends = {
+      footer: aimFooterFor('add'),
+      onDiscard: session.discard,
+      onConfirm: confirmAim,
+    }
+    return (
+      <FolderCard
+        name={setup.name}
+        icon={LEVEL_ICONS.setup}
+        subtitle={undefined}
+        color={color}
+        onClose={stopAiming}
+        settings={settingsOf(setup, holdSetting, {
+          color,
+          zAxis: aimRow('Part side facing up', color),
+        })}
+        // Selection Mode or Frames wait for a pick (dimmed); once one waits, pressed, it is added.
+        zPick={{ ...ends, onBack: aimMatch ? addFromBack : undefined }}
+        // A 3+2 setup's Frames, as an open 3+2 setup's card shows them, in Selection Mode's place:
+        // what it could take in as it faces the way picked, nothing before a pick.
+        addFrames={setup.process === '3+2' ? addFramesOf(setup, aimedDraft) : undefined}
+        tools={
+          setup.process === '3+2'
+            ? null
+            : {
+                mode: session.mode,
+                // Reached only as the click adds the setup (`addFromBack`): the mode chosen is its
+                // card's, a tour ending leaving it too.
+                onMode: (mode: SelectionMode) => {
+                  if (tourBefore.current?.added) {
+                    tourBefore.current.added.mode = mode
+                  }
+                  session.setMode(mode)
+                },
+                noprep,
+                overlap: session.overlap,
+                onOverlap: session.setOverlap,
+                staging:
+                  session.mode === 'adopt'
+                    ? {
+                        kind: 'adopt',
+                        rows: [],
+                        effects: session.effects,
+                        overlaps: [],
+                        miss: null,
+                      }
+                    : { kind: 'create', regions: [], effects: session.effects, overlaps: [] },
+                nudging: false,
+                onLight: session.setLit,
+                // Never shown: the pick's footer stands in for it (`zPick`).
+                ...ends,
+              }
+        }
+      />
+    )
+  })()
+  /** A new setup's or frame's Z axis picked (Add setup, Add frame), in a box of its own. */
   const aimBox = (
     <AimBox
       // The name it is added with, as the plan names a new one.
       name={
-        tilted
-          ? tilted.name
-          : frameAim
-            ? `Frame ${frameDirectionsOf(frameAim.setup).length + 1}`
-            : nextName(
-                (draft?.setups ?? []).map((setup) => setup.name),
-                'Setup',
-              )
+        frameAim
+          ? `Frame ${frameDirectionsOf(frameAim.setup).length + 1}`
+          : nextName(
+              (draft?.setups ?? []).map((setup) => setup.name),
+              'Setup',
+            )
       }
       icon={LEVEL_ICONS[frameAim ? 'frame' : 'setup']}
-      color={
-        aimColor !== null
-          ? cssColor(aimColor)
-          : tiltedColor !== null
-            ? cssColor(tiltedColor)
-            : undefined
-      }
+      color={aimCss}
       onClose={stopAiming}
-      rowLabel={frameAim ? 'Tool Z' : 'Part side facing up'}
-      direction={aimMatch && session.axis ? pickLabel(session.axis) : null}
-      onFlip={session.flipAxis}
-      miss={session.axisMiss}
-      taken={
-        aimTaken
-          ? {
-              name: aimTaken.name,
-              // Opening it ends the picking (`setOpenId`).
-              onOpen: () => setOpenId(aimTaken.id),
-            }
-          : null
-      }
-      nudging={session.nudging}
-      footer={aimFooter(aimFor, session.axis !== null, aimTaken?.name ?? null)}
+      row={aimRow(frameAim ? 'Tool Z' : 'Part side facing up', aimCss, true)}
+      footer={aimFooterFor(frameAim ? 'addFrame' : 'add')}
       onDiscard={session.discard}
+      // Never closes the card: it opens on what it adds or turns (`confirmAim`).
       onConfirm={confirmAim}
     />
   )
   const rightBox =
     box === 'aim' ? (
-      aimBox
+      // A direction picked again is picked in its own card; a new setup in its card whole, but
+      // where no setup can be added now (an Undo filled the plan again), in the box.
+      tilting !== null ? (
+        folderCard
+      ) : (
+        (newSetupCard ?? aimBox)
+      )
     ) : box === 'group' && groupEditView ? (
       <GroupEditBox view={groupEditView} onLight={session.setLit} />
     ) : box === 'feature' && featureBoxView ? (
@@ -7150,7 +7496,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
     ) : box === 'part' ? (
       partDetails
     ) : (
-      <PromptBox />
+      <PromptBox headingRef={promptHeading} />
     )
   // The candidate pop-up by the pointer (D-15).
   const choice = !inResults ? session.choice : null
@@ -7243,8 +7589,6 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
   /** Whether the plan can take an action here (`actionsFor`), as the package offers it. */
   const offers = (kind: DraftActionKind, target: ActionTarget) =>
     draft !== null && actionsFor(draft, target, partRules).includes(kind)
-  const addingSetup = aiming && tilting === null && !('frameOf' in adding)
-  const addingFrame = aiming && tilting === null && 'frameOf' in adding
   /** The 3+2 setup open, or the setup of the frame open: where Add frame adds one. */
   const frameSetup = openAt?.setup.process === '3+2' ? openAt.setup : null
   /**
@@ -7256,6 +7600,10 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
       return
     }
     const again = 'frameOf' in target ? addingFrame : addingSetup
+    // The person's own box from here, whoever opened the one before.
+    tourAimed.current = false
+    // Each new setup's card has the same id (`AIMED`): one refused on the last is not this one's.
+    setMachineRefusal(null)
     setAdding(target)
     setAiming(!again)
     setTilting(null)
@@ -7516,6 +7864,7 @@ const PartPlanPage: FC<PartPlanProps & { entry: PartEntry; store: DraftStore }> 
             selection={resultsPending ? undefined : viewerSelection}
             highlights={resultsPending ? undefined : highlights}
             arrows={resultsPending ? undefined : viewerArrows}
+            arrowsOff={resultsPending ? null : arrowsOff}
             arrowColors={arrowColors}
             bouncingArrow={bouncingArrow}
             ownArrows={resultsPending ? undefined : ownArrows}

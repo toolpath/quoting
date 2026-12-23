@@ -1650,7 +1650,8 @@ const AIM_CONFIRM: Record<AimFor, { label: string; tip: string }> = {
 
 /**
  * The footer of a Z axis being picked (D-48, D-52): Add setup or a setup's workholding
- * orientation, live once something is picked that no other setup faces.
+ * orientation, live once something is picked that no other setup faces; Discard live whenever
+ * something is picked.
  */
 export const aimFooter = (aim: AimFor, picked: boolean, taken: string | null): Footer => {
   const { label, tip } = AIM_CONFIRM[aim]
@@ -1658,7 +1659,7 @@ export const aimFooter = (aim: AimFor, picked: boolean, taken: string | null): F
     return { label, live: false, tip: 'Click a flat face or a round one on the part first' }
   }
   if (taken) {
-    return { label, live: false, tip: `${taken} already faces this way.` }
+    return { label, live: false, discard: true, tip: `${taken} already faces this way.` }
   }
   return { label, live: true, tip }
 }
@@ -1668,7 +1669,7 @@ export interface Footer {
   label: string
   /** Disabled while nothing is staged, but Editing's, which is always live. */
   live: boolean
-  /** Discard's, where it is live though Confirm is not: an edit open drops at any time. */
+  /** Discard's, where it is live though Confirm is not: an edit open or a pick held drops at any time. */
   discard?: boolean
   /** Confirm's tooltip: what it does, or why it is off; null for none. */
   tip: string | null

@@ -30,11 +30,21 @@ within them when you **Apply**.
 ## Pick the Z axis {#z-axis}
 
 When you add a setup or frame, click a flat face on the part to use its normal, or a hole to use
-its axis. The setup is held with that side facing up. **Flip** turns it the other way. Then click
-**Add setup** (or **Add frame**) in the box.
+its axis. The setup is held with that side facing up.
+
+- **Add setup** opens the new setup's card. Change its settings first if you like. Click a flat face
+  along a direction Toolpath has analyzed, which no other setup faces, and the setup is added at
+  once. Any other pick, such as a hole or a direction not analyzed yet, waits: **Flip** turns it the
+  other way, then click **Add setup**, or click in **Selection Mode** (**Frames** on a 3+2 setup).
+  Where the card says another setup already faces this way, open that setup or pick another face.
+  Once added, the setup's card stays open to work on.
+- **Add frame** always waits: **Flip** it if needed, then click **Add frame**.
 
 To change it later, open the setup: **Machine Z axis** shows **Part side facing up**, with **Flip**
-and **Pick on part**.
+and **Pick on part**. Click **Pick on part**, or anywhere in the section, then a face or hole on the
+part; the section is outlined while it takes your clicks. Click **Set orientation** to keep the new
+axis, or **Discard** to drop it. The setup stays open either way. In a frame with no features,
+**Tool orientation** works the same way, and its button is **Set direction**.
 
 ## Selection Mode {#selection-mode}
 

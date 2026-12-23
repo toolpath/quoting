@@ -311,6 +311,30 @@ describe('useRegionSession', () => {
     expect(result.current.selection).toEqual([3])
   })
 
+  it('keeps a group’s edit open, the hole staged out with it, where Take holes out is refused (D-87)', () => {
+    const onTakeHolesOut = vi.fn(() => false)
+    const { result } = renderHook(() => useRegionSession({ ...propsOf('p1'), onTakeHolesOut }))
+    const holes = [
+      { tag: 'h1', regions: [7, 8] },
+      { tag: 'h2', regions: [9, 10] },
+    ]
+    act(() => result.current.startGroupEdit({ key: 'h1', name: '2 holes', holes }))
+    act(() => result.current.click(10, false, null))
+    const staged = result.current.selection
+    expect(staged.length).toBeGreaterThan(0)
+    let done = true
+    act(() => {
+      done = result.current.confirm()
+    })
+    // Not done, which keeps the card open; nothing staged is dropped.
+    expect(done).toBe(false)
+    expect(onTakeHolesOut).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: 'h1' }), [
+      holes[1],
+    ])
+    expect(result.current.group).toMatchObject({ key: 'h1' })
+    expect(result.current.selection).toEqual(staged)
+  })
+
   it('puts down what a staging box lit as what it staged goes', () => {
     const { result } = renderHook((props) => useRegionSession(props), {
       initialProps: propsOf('p1'),

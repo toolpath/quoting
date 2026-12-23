@@ -126,6 +126,7 @@ interface ToolbarProps {
   viewerPrefs: ViewerPrefs
   vise?: boolean
   arrows?: boolean
+  arrowsOff?: string | null
   onViewerPrefs: (change: Partial<ViewerPrefs>) => void
 }
 const toolbar = vi.hoisted(() => ({ props: null as ToolbarProps | null }))
@@ -742,6 +743,17 @@ describe('the toolbar’s controls past the display mesh', () => {
     expect(canvas.props?.tools.arrows).toBe(false)
     // What it hides is still handed over: the canvas leaves it undrawn.
     expect(canvas.props?.tiltReach).toEqual(reach)
+  })
+
+  it('hands the toolbar why Arrows has nothing to draw, as the page says it', async () => {
+    await render('accepted', <PartViewer partId="part" analysis="ready" arrows={[]} />)
+    expect(toolbar.props?.arrowsOff).toBeUndefined()
+    await render(
+      'accepted',
+      <PartViewer partId="part" analysis="ready" arrows={[]} arrowsOff="No setup open" />,
+    )
+    expect(toolbar.props?.arrows).toBe(true)
+    expect(toolbar.props?.arrowsOff).toBe('No setup open')
   })
 
   it('draws the flagged sharp corners, leaving the page’s paint as it is', async () => {

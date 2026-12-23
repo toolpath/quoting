@@ -93,12 +93,15 @@ vi.mock('@toolpath/viewer', async () => {
   }
 })
 
-// The kit's tip inline, as the other toolbar tests read it, rather than portalled on hover.
+// The kit's tip inline, as the other toolbar tests read it, rather than portalled on hover; marked
+// where the button itself holds it open.
 vi.mock('@toolpath/ui', async (original) => ({
   ...(await original<typeof UiModule>()),
-  Tooltip: ({ tip, children }: { tip: ReactNode; children?: ReactNode }) => (
+  Tooltip: ({ tip, open, children }: { tip: ReactNode; open?: boolean; children?: ReactNode }) => (
     <span>
-      <span data-tip>{tip}</span>
+      <span data-tip data-held-open={open}>
+        {tip}
+      </span>
       {children}
     </span>
   ),
@@ -557,5 +560,66 @@ describe('ViewerTools', () => {
     expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_VIEWER_TOOLS, arrows: false })
     mountArrows(true, false)
     expect(arrows()!.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('greys Arrows with nothing to draw, still focusable and described by why, its click only opening the tip that says it', () => {
+    const onChange = vi.fn()
+    const arrows = () =>
+      host.querySelector<HTMLButtonElement>(
+        'button[aria-label="Arrows: setup directions and 3+2 reach"]',
+      )!
+    const mountArrows = (off: string | null) =>
+      act(() =>
+        root.render(
+          <ViewerTools
+            state={{ ...DEFAULT_VIEWER_TOOLS, arrows: true }}
+            gates={GATES}
+            arrows
+            arrowsOff={off}
+            onChange={onChange}
+            viewerRef={createRef<ViewerHandle>()}
+            measurements={0}
+            onClearMeasurements={() => {}}
+            cutDepth={null}
+            onCutDepth={() => {}}
+            onClearCut={() => {}}
+            playable={false}
+            onPlay={() => {}}
+            viewerPrefs={{ controls: 'solidworks', freeOrbit: true }}
+            onViewerPrefs={() => {}}
+          />,
+        ),
+      )
+    const heldOpen = () =>
+      arrows().closest('span:has(> [data-tip])')!.querySelector('[data-held-open="true"]') !== null
+    const reasonRead = () =>
+      document.getElementById(arrows().getAttribute('aria-describedby') ?? '')?.textContent
+    mountArrows('No setup open')
+    expect(arrows().getAttribute('aria-disabled')).toBe('true')
+    expect(arrows().disabled).toBe(false)
+    expect(arrows().className).toContain('opacity-40')
+    // On, but greyed: it reads as off, as it looks.
+    expect(arrows().getAttribute('aria-pressed')).toBe('false')
+    expect(arrows().classList).not.toContain('bg-white')
+    // Pressed, it stays put.
+    expect(arrows().classList).not.toContain('active:translate-y-px')
+    expect(tipOf(arrows())).toBe('No setup open')
+    expect(reasonRead()).toBe('No setup open')
+    expect(heldOpen()).toBe(false)
+    // A tap has no hover: the press opens the tip.
+    act(() => arrows().click())
+    expect(onChange).not.toHaveBeenCalled()
+    expect(heldOpen()).toBe(true)
+    mountArrows(null)
+    expect(arrows().hasAttribute('aria-disabled')).toBe(false)
+    expect(arrows().getAttribute('aria-pressed')).toBe('true')
+    expect(arrows().className).not.toContain('opacity-40')
+    expect(arrows().classList).toContain('bg-white')
+    expect(arrows().classList).toContain('active:translate-y-px')
+    expect(arrows().hasAttribute('aria-describedby')).toBe(false)
+    expect(heldOpen()).toBe(false)
+    expect(tipOf(arrows())).toBe('Arrows: setup directions and 3+2 reach')
+    act(() => arrows().click())
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_VIEWER_TOOLS, arrows: false })
   })
 })

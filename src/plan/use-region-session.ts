@@ -1,7 +1,8 @@
 import type { Constraints, DraftAction, FeatureRef, PlanDirection, PlanRules } from '@toolpath/plan'
-import { applyDraftAction, frameIdOf } from '@toolpath/plan'
+import { frameIdOf } from '@toolpath/plan'
 import { type FaceAxis, movedFar, type TapPoint } from '@toolpath/viewer'
 import { refusalText } from './plan-words'
+import { editTogether } from './edit-together'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FaceGraph } from './face-path'
 import type { EditPlanResult } from './use-plan-draft'
@@ -480,25 +481,9 @@ export const useRegionSession = ({
       (adoptFolder?.reaches
         ? adoptActionsOf(adoptFolder, adopt, keepBoth, world, draft ? { draft, rules } : undefined)
         : null) ?? [confirmAction]
-    // Tried on the draft first, so a refusal part way leaves nothing done.
-    if (actions.length > 1 && draft) {
-      let tried = draft
-      for (const action of actions) {
-        const result = applyDraftAction(tried, action, rules)
-        if ('refused' in result) {
-          refuse(refusalText(result.refused, { setups: tried.setups, maxTiltOf: rules.maxTiltOf }))
-          return false
-        }
-        tried = result.draft
-      }
-    }
-    const coalesce = actions.length > 1 ? crypto.randomUUID() : undefined
-    for (const action of actions) {
-      const done = coalesce ? editPlan(action, { coalesce }) : editPlan(action)
-      if (done && 'refused' in done) {
-        refuse(done.refused)
-        return false
-      }
+    // Tried on the draft first, so a refusal part way leaves nothing done: one undo step.
+    if (!editTogether(actions, { draft, rules, editPlan, refuse })) {
+      return false
     }
     discard()
     return true
@@ -548,7 +533,8 @@ export const useRegionSession = ({
       }
       const carry =
         next === 'create' ? carryOf(world, at.kind === 'folder' ? at.id : null, staged.adopt) : null
-      if (!carry && hold()) {
+      // A Z axis picked in the card is its own section's: the caller makes or drops it first.
+      if (!carry && isStaged({ ...staged, axis: null }) && hold()) {
         return
       }
       setModeState(next)

@@ -1,6 +1,6 @@
 import { ArrowsDownUpIcon, CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { Button, cn, IconButton, Input, Tooltip, FormField } from '@toolpath/ui'
-import { useState, type FC, type ReactNode } from 'react'
+import { useState, type FC, type ReactNode, type SyntheticEvent } from 'react'
 import { Analyzing } from '../common/analyzing'
 import { Note } from '../common/note'
 import {
@@ -201,6 +201,8 @@ export const DirectionRows: FC<{
 export const FlipButton: FC<{ onFlip?: (() => void) | undefined }> = ({ onFlip }) => (
   <Tooltip tip="Flip direction">
     <IconButton
+      // An edit of its own, at once: an idle section lets it through (`ClickTarget`).
+      data-own-click
       aria-label="Flip"
       variant="secondary"
       size="lg"
@@ -329,6 +331,92 @@ export const ViseGripFields: FC<{
 const SECTION = 'text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-500'
 
 /**
+ * A section of a card that clicks on the part work in: the Machine Z axis (or a frame's tool
+ * orientation), Selection Mode, or a 3+2 setup's Frames. One is live at a time, outlined in the
+ * folder's colour and nothing more said; the others look alike, dashed. A click anywhere in an idle
+ * one makes it live (`onActivate`, given the element clicked); a control clicked then does its own
+ * work too where `onActivate` says it may (true), and is held otherwise — a switch's Space or Enter
+ * as its click. Flip and help (`data-own-click`) keep their own click, the section left idle. Without
+ * `onActivate` it waits, dimmed (`waiting`).
+ */
+export const ClickTarget: FC<
+  SectionTarget & { label: string; color: string | undefined; children: ReactNode }
+> = ({ label, live, color, onActivate, children }) => {
+  /** A press in the idle section: made live, the control let through only where it may be. */
+  const press = (event: SyntheticEvent) => {
+    const at = event.target instanceof Element ? event.target : null
+    if (at?.closest('[data-own-click]') || onActivate?.(at) === true) {
+      return
+    }
+    event.stopPropagation()
+    event.preventDefault()
+  }
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      data-click-target={live ? 'live' : onActivate ? 'idle' : 'waiting'}
+      onClickCapture={live ? undefined : press}
+      // A switch (Selection mode's) turns by Space or Enter with no click: pressed so too.
+      onKeyDownCapture={
+        live
+          ? undefined
+          : (event) => {
+              if (
+                (event.key === ' ' || event.key === 'Enter') &&
+                event.target instanceof Element &&
+                event.target.closest('[role="switch"]')
+              ) {
+                press(event)
+              }
+            }
+      }
+      className={cn(
+        'flex flex-col gap-1.5 rounded-md border p-2',
+        live
+          ? 'border-2 border-info'
+          : onActivate
+            ? 'cursor-pointer border-dashed border-gray-200 hover:border-gray-400 dark:border-zinc-700 dark:hover:border-zinc-500'
+            : 'border-dashed border-gray-200 opacity-60 dark:border-zinc-700',
+      )}
+      style={live && color ? { borderColor: color } : undefined}
+    >
+      <span className={SECTION}>{label}</span>
+      {children}
+    </div>
+  )
+}
+
+/** A card's section as a click target (`ClickTarget`): live, or what pressing it idle does. */
+export interface SectionTarget {
+  live: boolean
+  /** Make it live, given the element clicked; true lets the control clicked do its own work too. */
+  onActivate?: ((at: Element | null) => unknown) | undefined
+}
+
+/**
+ * A Z axis section: a click target where its axis is picked on the part — live while it is
+ * (`zAxis`, the pick's row), pressed idle to pick it (`onPick`) — else plain.
+ */
+const ZSection: FC<{
+  label: string
+  color: string | undefined
+  zAxis: ReactNode | undefined
+  onPick: (() => void) | undefined
+  children: ReactNode
+}> = ({ label, color, zAxis, onPick, children }) =>
+  zAxis !== undefined || onPick !== undefined ? (
+    <ClickTarget label={label} live={zAxis !== undefined} color={color} onActivate={onPick}>
+      {zAxis ?? children}
+    </ClickTarget>
+  ) : (
+    <div className="flex flex-col gap-1.5">
+      <span className={SECTION}>{label}</span>
+      {children}
+    </div>
+  )
+
+/**
  * A setup's settings, its card's top: its machine and tool crib (`machineFields`), then its
  * workholding (in a vise, with its grip: `ViseGripFields`), its Process Type — limited to what its
  * machine runs — and its Machine Z axis, the part side facing up. Each change is one plan
@@ -348,6 +436,8 @@ export const SetupSettings: FC<{
   onFlip?: (() => void) | undefined
   onPick?: (() => void) | undefined
   onAnalyze?: (() => void) | undefined
+  /** In place of its Machine Z axis row: the axis being picked on the part (`AimRow`). */
+  zAxis?: ReactNode | undefined
 }> = ({
   setup,
   machineFields,
@@ -360,6 +450,7 @@ export const SetupSettings: FC<{
   onFlip,
   onPick,
   onAnalyze,
+  zAxis,
 }) => (
   <div className="flex flex-col gap-3">
     {machineFields}
@@ -382,8 +473,7 @@ export const SetupSettings: FC<{
         onProcess={onProcess}
       />
     </div>
-    <div className="flex flex-col gap-1.5">
-      <span className={SECTION}>Machine Z axis</span>
+    <ZSection label="Machine Z axis" color={color} zAxis={zAxis} onPick={onPick}>
       <OrientationRow
         label="Part side facing up"
         color={color}
@@ -392,7 +482,7 @@ export const SetupSettings: FC<{
         flips={setup.process !== '3+2'}
         onPick={onPick}
       />
-    </div>
+    </ZSection>
     <AnalyzeRow analysis={analysis} onAnalyze={onAnalyze} />
   </div>
 )
@@ -403,9 +493,10 @@ export const FrameSettings: FC<{
   color: string | undefined
   /** Pick its direction again on the part; absent, it is not offered. */
   onPick?: (() => void) | undefined
-}> = ({ frame, color, onPick }) => (
-  <div className="flex flex-col gap-1.5">
-    <span className={SECTION}>Tool orientation</span>
+  /** In place of its Tool Z row: the direction being picked on the part (`AimRow`). */
+  zAxis?: ReactNode | undefined
+}> = ({ frame, color, onPick, zAxis }) => (
+  <ZSection label="Tool orientation" color={color} zAxis={zAxis} onPick={onPick}>
     <DirectionRows
       rows={[
         {
@@ -421,7 +512,7 @@ export const FrameSettings: FC<{
         },
       ]}
     />
-  </div>
+  </ZSection>
 )
 
 /**

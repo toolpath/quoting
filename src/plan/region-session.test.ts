@@ -1569,8 +1569,15 @@ describe('picking a Z axis', () => {
     expect(aimFooter('add', true, 'Folder 1')).toEqual({
       label: 'Add setup',
       live: false,
+      discard: true,
       tip: 'Folder 1 already faces this way.',
     })
+  })
+
+  it('keeps Discard live whenever something is picked, a pick Confirm can’t take too', () => {
+    expect(aimFooter('face', false, null).discard).toBeUndefined()
+    expect(aimFooter('face', true, null).live).toBe(true)
+    expect(aimFooter('face', true, 'Setup 2')).toMatchObject({ live: false, discard: true })
   })
 
   it('backs out the pick with Escape before the picking itself (D-43)', () => {

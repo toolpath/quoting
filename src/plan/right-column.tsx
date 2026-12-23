@@ -13,14 +13,24 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import { Button, cn, HelpPopover, IconButton, Menu, Toggle, Tooltip } from '@toolpath/ui'
-import { useEffect, useMemo, useState, type FC, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FC,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import type { TapPoint } from '@toolpath/viewer'
 import { Analyzing } from '../common/analyzing'
 import { Note } from '../common/note'
 import { DocsLink } from '../docs/docs-link'
 import { useUnits } from '../common/units-context'
 import {
+  ClickTarget,
   DirectionRows,
+  type SectionTarget,
   FlipButton,
   FolderDot,
   GLASS,
@@ -111,16 +121,23 @@ export const StagingBox: FC<{
   label: string
   /** Its name as a tour's anchor (`data-tour`). */
   tour?: string | undefined
+  /** In a card's section (`ClickTarget`), whose outline is its own: unboxed, but nudging. */
+  inSection?: boolean | undefined
   children: ReactNode
-}> = ({ nudging, label, tour, children }) => (
+}> = ({ nudging, label, tour, inSection = false, children }) => (
   <div
     role="group"
     aria-label={label}
     data-tour={tour}
     data-nudging={nudging || undefined}
     className={cn(
-      'mx-3 mb-3 flex flex-col gap-2 rounded-lg p-3 text-sm',
-      nudging ? 'border-2 border-attention' : 'border border-info/60',
+      'flex flex-col gap-2 text-sm',
+      inSection
+        ? cn('mt-1', nudging && 'rounded-lg border-2 border-attention p-2')
+        : cn(
+            'mx-3 mb-3 rounded-lg p-3',
+            nudging ? 'border-2 border-attention' : 'border border-info/60',
+          ),
     )}
   >
     {nudging ? (
@@ -247,10 +264,16 @@ export const BoxFooter: FC<{ footer: Footer; onDiscard: () => void; onConfirm: (
   </div>
 )
 
-/** With nothing open: Inspect's prompt. */
-export const PromptBox: FC = () => (
+/** With nothing open: Inspect's prompt; `headingRef`, its heading, for focus to go to. */
+export const PromptBox: FC<{ headingRef?: Ref<HTMLHeadingElement> }> = ({ headingRef }) => (
   <section aria-label="Feature" className={cn(GLASS, 'flex-none p-3')}>
-    <h2 className="text-base font-bold text-gray-600 dark:text-zinc-50">Feature</h2>
+    <h2
+      ref={headingRef}
+      tabIndex={-1}
+      className="rounded-sm text-base font-bold text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/75 dark:text-zinc-50"
+    >
+      Feature
+    </h2>
     <p className="mt-1.5 text-sm text-gray-500 dark:text-zinc-400">
       Click the part or a row to see a feature.
     </p>
@@ -635,10 +658,14 @@ const OnOverlap: FC<{
     <div className="flex flex-col gap-1 text-xs">
       <div className="flex items-center gap-2">
         <span className="text-gray-500 dark:text-zinc-400">On overlap</span>
-        <HelpPopover label="About On overlap" size="sm">
-          Where a region is already in another setup’s feature, Take over moves it here and Keep
-          both leaves it there too, so both setups cut it. <DocsLink place="plan-part#on-overlap" />
-        </HelpPopover>
+        {/* Help only shows: an idle section lets its button and popup through (`ClickTarget`). */}
+        <span data-own-click className="inline-flex">
+          <HelpPopover label="About On overlap" size="sm" popupProps={{ 'data-own-click': true }}>
+            Where a region is already in another setup’s feature, Take over moves it here and Keep
+            both leaves it there too, so both setups cut it.{' '}
+            <DocsLink place="plan-part#on-overlap" />
+          </HelpPopover>
+        </span>
         <Toggle
           aria-label="On overlap"
           size="sm"
@@ -784,14 +811,11 @@ const stepShown = (event: KeyboardEvent<HTMLButtonElement>) => {
   }
 }
 
+/** A 3+2 setup's Frames section's body (`ClickTarget`, labelled Frames). */
 const AddFrames: FC<{ view: AddFramesView }> = ({ view }) => (
   <>
-    <div className="mx-3 mb-3 h-px bg-gray-100 dark:bg-zinc-800" />
-    <div className="flex flex-col gap-1.5 px-3 pb-3">
-      <span className={LABEL}>Frames</span>
-      {view.tilt ? <TiltStatus tilt={view.tilt} /> : null}
-    </div>
-    <StagingBox nudging={view.nudging} label="Add frames">
+    {view.tilt ? <TiltStatus tilt={view.tilt} /> : null}
+    <StagingBox nudging={view.nudging} label="Add frames" inSection>
       {view.prompt ? (
         <div role="group" aria-label="Setup faces this way" className="flex flex-col gap-2">
           <Note kind="hint">{view.prompt.setupName} already faces this way.</Note>
@@ -832,6 +856,7 @@ const AddFrames: FC<{ view: AddFramesView }> = ({ view }) => (
                   type="button"
                   aria-pressed={frame.shown}
                   aria-label={`Show ${frame.name} on the part`}
+                  data-preview
                   data-show-group="frames"
                   onKeyDown={stepShown}
                   onClick={() => view.onShowFrame(frame.key)}
@@ -894,6 +919,7 @@ const AddFrames: FC<{ view: AddFramesView }> = ({ view }) => (
                   type="button"
                   aria-pressed={row.shown}
                   aria-label={`Show ${row.name} on the part`}
+                  data-preview
                   data-show-group="frames"
                   onKeyDown={stepShown}
                   onClick={() => view.onShowFrame(row.key)}
@@ -934,7 +960,7 @@ const AddFrames: FC<{ view: AddFramesView }> = ({ view }) => (
       ) : null}
     </StagingBox>
     {view.setups.length > 0 ? (
-      <div className="flex flex-col gap-1.5 px-3 pb-3">
+      <div className="flex flex-col gap-1.5">
         <span className={LABEL}>Move Setups to Frames</span>
         <ul aria-label="Move Setups to Frames" className="flex flex-col gap-1">
           {view.setups.map((setup) => (
@@ -943,6 +969,7 @@ const AddFrames: FC<{ view: AddFramesView }> = ({ view }) => (
                 type="button"
                 aria-pressed={setup.shown}
                 aria-label={`Show ${setup.name} on the part`}
+                data-preview
                 data-show-group="setups"
                 onKeyDown={stepShown}
                 onClick={() => view.onShow(setup.id)}
@@ -978,6 +1005,12 @@ const AddFrames: FC<{ view: AddFramesView }> = ({ view }) => (
     ) : null}
   </>
 )
+
+/** A click in the section below a Z axis being picked: in Frames or Selection Mode, on a Show… or not. */
+export interface BackClick {
+  frames: boolean
+  preview: boolean
+}
 
 /**
  * A setup's or a frame's card: its header, its settings (`SetupSettings`, `FrameSettings`), and —
@@ -1016,20 +1049,22 @@ export const FolderCard: FC<{
    * the face, with its feature — and how its tilt is read.
    */
   addFrames?: AddFramesView | undefined
+  /**
+   * Its Z axis being picked again on the part (its section live, `zAxis` of its settings): the
+   * section below idle, and the pick's footer in place of its own. A click in that section goes
+   * back to it (`onBack`), true where the control clicked may go on to do its own work.
+   */
+  zPick?:
+    | {
+        /** Without it, the section below waits for a pick, dimmed. */
+        onBack?: ((click: BackClick) => boolean) | undefined
+        footer: Footer
+        onDiscard: () => void
+        onConfirm: () => void
+      }
+    | undefined
   /** Null for a locked revision: settings only. */
-  tools: {
-    mode: SelectionMode
-    onMode: (mode: SelectionMode) => void
-    noprep: boolean
-    overlap: Overlap
-    onOverlap: (overlap: Overlap) => void
-    staging: FolderStaging
-    nudging: boolean
-    onLight: (regions: Array<number>) => void
-    footer: Footer
-    onDiscard: () => void
-    onConfirm: () => void
-  } | null
+  tools: FolderTools | null
 }> = ({
   name,
   icon,
@@ -1041,9 +1076,20 @@ export const FolderCard: FC<{
   analyzing = null,
   failed,
   addFrames,
+  zPick,
   tools,
 }) => {
-  const staging = tools?.staging
+  /** The nudge is the Z axis's while it is picked: said once, there. */
+  const stagingNudges = !zPick && tools?.nudging === true
+  const onBack = zPick?.onBack
+  /** Selection Mode or Frames: live unless the Z axis is picked; pressed then, back to it. */
+  const lower: SectionTarget = {
+    live: !zPick,
+    onActivate:
+      onBack &&
+      ((at) =>
+        onBack({ frames: Boolean(addFrames), preview: Boolean(at?.closest('[data-preview]')) })),
+  }
   return (
     <section aria-label={`${name} details`} className={GLASS}>
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -1079,154 +1125,29 @@ export const FolderCard: FC<{
             </Note>
           </>
         ) : addFrames ? (
-          <AddFrames view={addFrames} />
+          <>
+            <div className="mx-3 mb-3 h-px bg-gray-100 dark:bg-zinc-800" />
+            <div className="px-3 pb-3">
+              <ClickTarget label="Frames" color={color} {...lower}>
+                <AddFrames view={addFrames} />
+              </ClickTarget>
+            </div>
+          </>
         ) : tools ? (
           <>
             <div className="mx-3 mb-3 h-px bg-gray-100 dark:bg-zinc-800" />
             {/* Shown while editing too (D-73); leaving the edit by it waits (D-34). */}
-            <div data-tour="plan-mode" className="flex flex-col gap-1.5 px-3 pb-3">
-              <span className={LABEL}>Selection Mode</span>
-              {/* Off for a part analyzed before region plans: Adopt is all it has. */}
-              <Tooltip
-                tip={tools.noprep ? 'Analyze the part again to create or edit features.' : null}
-              >
-                <Toggle
-                  aria-label="Selection mode"
-                  size="lg"
-                  className="w-full"
-                  value={tools.mode}
-                  onValueChange={(next) => {
-                    if (isSelectionMode(next)) {
-                      tools.onMode(next)
-                    }
-                  }}
-                  disabled={tools.noprep}
-                >
-                  <Toggle.Item value="adopt" className="flex-1">
-                    <Tooltip
-                      tip={
-                        tools.noprep
-                          ? null
-                          : 'Click a feature on the part to pin it here, or to unpin it.'
-                      }
-                    >
-                      <span>Adopt</span>
-                    </Tooltip>
-                  </Toggle.Item>
-                  <Toggle.Item value="create" className="flex-1">
-                    <Tooltip
-                      tip={
-                        tools.noprep
-                          ? null
-                          : 'Make or edit a feature by region. One feature staged in Adopt comes along.'
-                      }
-                    >
-                      <span>Create/Edit</span>
-                    </Tooltip>
-                  </Toggle.Item>
-                </Toggle>
-              </Tooltip>
+            <div data-tour="plan-mode" className="px-3 pb-3">
+              <ClickTarget label="Selection Mode" color={color} {...lower}>
+                <SelectionModeTools tools={tools} color={color} nudging={stagingNudges} />
+              </ClickTarget>
             </div>
-            {staging?.kind === 'group' ? (
-              <GroupChips group={staging} nudging={tools.nudging} onLight={tools.onLight} />
-            ) : staging?.kind === 'editing' ? (
-              <StagingBox nudging={tools.nudging} label="Editing">
-                <span className={cn(LABEL, 'normal-case text-gray-700 dark:text-zinc-200')}>
-                  Editing {staging.label}
-                </span>
-                <SelectedCount regions={staging.regions} drawing />
-                <RegionChips
-                  regions={staging.regions}
-                  splits={staging.effects.split}
-                  onLight={tools.onLight}
-                />
-                {/* Save always takes over (D-36): no On overlap, what it takes said as it stands. */}
-                <EffectNotes effects={staging.effects} />
-              </StagingBox>
-            ) : staging?.kind === 'adopt' ? (
-              <StagingBox nudging={tools.nudging} label="Adopt">
-                {staging.tilt ? <TiltStatus tilt={staging.tilt} /> : null}
-                {staging.rows.length === 0 ? (
-                  <span className="text-gray dark:text-zinc-300">No features selected yet.</span>
-                ) : null}
-                {/* What comes in: + in the frame's colour. What goes: − and muted. */}
-                <ul
-                  aria-label="Features to adopt or remove"
-                  className="flex max-h-32 flex-col gap-0.5 overflow-y-auto"
-                >
-                  {staging.rows.map((row) => (
-                    <li key={row.key} data-op={row.op}>
-                      {/* Lit while the pointer is on it: hover only, the list item keeping its role. */}
-                      <div
-                        onMouseEnter={() => tools.onLight(row.regions)}
-                        onMouseLeave={() => tools.onLight([])}
-                        className="flex cursor-default items-center gap-2"
-                      >
-                        {row.op === 'add' ? (
-                          <PlusCircleIcon
-                            weight="fill"
-                            className="size-4 shrink-0 text-info"
-                            style={color ? { color } : undefined}
-                            aria-hidden
-                          />
-                        ) : (
-                          <MinusCircleIcon
-                            className="size-4 shrink-0 text-gray-400 dark:text-zinc-500"
-                            aria-hidden
-                          />
-                        )}
-                        <span
-                          className={cn(
-                            'min-w-0 truncate',
-                            row.op === 'add'
-                              ? 'text-gray-700 dark:text-zinc-100'
-                              : 'text-gray-400 dark:text-zinc-500',
-                          )}
-                        >
-                          <span className="sr-only">{row.op === 'add' ? 'Add: ' : 'Remove: '}</span>
-                          {row.label}
-                        </span>
-                        <SplitMark splits={staging.effects.split} regions={row.regions} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                {staging.miss ? <Note kind="hint">{staging.miss}</Note> : null}
-                <EffectNotes effects={staging.effects} />
-                {/* No On overlap for a part analyzed before region plans (D-39). */}
-                {tools.noprep ? null : (
-                  <OnOverlap
-                    setting={tools.overlap}
-                    onChange={tools.onOverlap}
-                    lines={staging.overlaps}
-                    color={color}
-                  />
-                )}
-              </StagingBox>
-            ) : staging?.kind === 'create' ? (
-              <StagingBox nudging={tools.nudging} label="Create/Edit" tour="plan-staging">
-                <SelectedCount regions={staging.regions} drawing />
-                <RegionChips
-                  regions={staging.regions}
-                  splits={staging.effects.split}
-                  onLight={tools.onLight}
-                />
-                <EffectNotes effects={staging.effects} />
-                {/* No On overlap for a part analyzed before region plans (D-39). */}
-                {tools.noprep ? null : (
-                  <OnOverlap
-                    setting={tools.overlap}
-                    onChange={tools.onOverlap}
-                    lines={staging.overlaps}
-                    color={color}
-                  />
-                )}
-              </StagingBox>
-            ) : null}
           </>
         ) : null}
       </div>
-      {failed ? (
+      {zPick ? (
+        <BoxFooter footer={zPick.footer} onDiscard={zPick.onDiscard} onConfirm={zPick.onConfirm} />
+      ) : failed ? (
         failed.onDelete || failed.onRetry ? (
           <div className={FOOTER}>
             {failed.onDelete ? (
@@ -1251,6 +1172,169 @@ export const FolderCard: FC<{
         <BoxFooter footer={tools.footer} onDiscard={tools.onDiscard} onConfirm={tools.onConfirm} />
       ) : null}
     </section>
+  )
+}
+
+/** A setup's card's tools: Selection Mode, its staging box and footer. */
+interface FolderTools {
+  mode: SelectionMode
+  onMode: (mode: SelectionMode) => void
+  noprep: boolean
+  overlap: Overlap
+  onOverlap: (overlap: Overlap) => void
+  staging: FolderStaging
+  nudging: boolean
+  onLight: (regions: Array<number>) => void
+  footer: Footer
+  onDiscard: () => void
+  onConfirm: () => void
+}
+
+/**
+ * Selection Mode's body: its toggle and the staging box of the mode chosen, or of an edit (D-73).
+ * `nudging` is said here unless something else in the card says it.
+ */
+const SelectionModeTools: FC<{
+  tools: FolderTools
+  color: string | undefined
+  nudging: boolean
+}> = ({ tools, color, nudging }) => {
+  const { staging } = tools
+  return (
+    <>
+      {/* Off for a part analyzed before region plans: Adopt is all it has. */}
+      <Tooltip tip={tools.noprep ? 'Analyze the part again to create or edit features.' : null}>
+        <Toggle
+          aria-label="Selection mode"
+          size="lg"
+          className="w-full"
+          value={tools.mode}
+          onValueChange={(next) => {
+            if (isSelectionMode(next)) {
+              tools.onMode(next)
+            }
+          }}
+          disabled={tools.noprep}
+        >
+          <Toggle.Item value="adopt" className="flex-1">
+            <Tooltip
+              tip={
+                tools.noprep ? null : 'Click a feature on the part to pin it here, or to unpin it.'
+              }
+            >
+              <span>Adopt</span>
+            </Tooltip>
+          </Toggle.Item>
+          <Toggle.Item value="create" className="flex-1">
+            <Tooltip
+              tip={
+                tools.noprep
+                  ? null
+                  : 'Make or edit a feature by region. One feature staged in Adopt comes along.'
+              }
+            >
+              <span>Create/Edit</span>
+            </Tooltip>
+          </Toggle.Item>
+        </Toggle>
+      </Tooltip>
+      {staging.kind === 'group' ? (
+        <GroupChips group={staging} nudging={nudging} onLight={tools.onLight} />
+      ) : staging.kind === 'editing' ? (
+        <StagingBox nudging={nudging} label="Editing">
+          <span className={cn(LABEL, 'normal-case text-gray-700 dark:text-zinc-200')}>
+            Editing {staging.label}
+          </span>
+          <SelectedCount regions={staging.regions} drawing />
+          <RegionChips
+            regions={staging.regions}
+            splits={staging.effects.split}
+            onLight={tools.onLight}
+          />
+          {/* Save always takes over (D-36): no On overlap, what it takes said as it stands. */}
+          <EffectNotes effects={staging.effects} />
+        </StagingBox>
+      ) : staging.kind === 'adopt' ? (
+        <StagingBox nudging={nudging} label="Adopt">
+          {staging.tilt ? <TiltStatus tilt={staging.tilt} /> : null}
+          {staging.rows.length === 0 ? (
+            <span className="text-gray dark:text-zinc-300">No features selected yet.</span>
+          ) : null}
+          {/* What comes in: + in the frame's colour. What goes: − and muted. */}
+          <ul
+            aria-label="Features to adopt or remove"
+            className="flex max-h-32 flex-col gap-0.5 overflow-y-auto"
+          >
+            {staging.rows.map((row) => (
+              <li key={row.key} data-op={row.op}>
+                {/* Lit while the pointer is on it: hover only, the list item keeping its role. */}
+                <div
+                  onMouseEnter={() => tools.onLight(row.regions)}
+                  onMouseLeave={() => tools.onLight([])}
+                  className="flex cursor-default items-center gap-2"
+                >
+                  {row.op === 'add' ? (
+                    <PlusCircleIcon
+                      weight="fill"
+                      className="size-4 shrink-0 text-info"
+                      style={color ? { color } : undefined}
+                      aria-hidden
+                    />
+                  ) : (
+                    <MinusCircleIcon
+                      className="size-4 shrink-0 text-gray-400 dark:text-zinc-500"
+                      aria-hidden
+                    />
+                  )}
+                  <span
+                    className={cn(
+                      'min-w-0 truncate',
+                      row.op === 'add'
+                        ? 'text-gray-700 dark:text-zinc-100'
+                        : 'text-gray-400 dark:text-zinc-500',
+                    )}
+                  >
+                    <span className="sr-only">{row.op === 'add' ? 'Add: ' : 'Remove: '}</span>
+                    {row.label}
+                  </span>
+                  <SplitMark splits={staging.effects.split} regions={row.regions} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          {staging.miss ? <Note kind="hint">{staging.miss}</Note> : null}
+          <EffectNotes effects={staging.effects} />
+          {/* No On overlap for a part analyzed before region plans (D-39). */}
+          {tools.noprep ? null : (
+            <OnOverlap
+              setting={tools.overlap}
+              onChange={tools.onOverlap}
+              lines={staging.overlaps}
+              color={color}
+            />
+          )}
+        </StagingBox>
+      ) : (
+        <StagingBox nudging={nudging} label="Create/Edit" tour="plan-staging">
+          <SelectedCount regions={staging.regions} drawing />
+          <RegionChips
+            regions={staging.regions}
+            splits={staging.effects.split}
+            onLight={tools.onLight}
+          />
+          <EffectNotes effects={staging.effects} />
+          {/* No On overlap for a part analyzed before region plans (D-39). */}
+          {tools.noprep ? null : (
+            <OnOverlap
+              setting={tools.overlap}
+              onChange={tools.onOverlap}
+              lines={staging.overlaps}
+              color={color}
+            />
+          )}
+        </StagingBox>
+      )}
+    </>
   )
 }
 
@@ -1323,42 +1407,88 @@ export const TrayBox: FC<{
 }
 
 /**
- * A Z axis being picked, laid out as the folder card it becomes: the
- * folder's name and its Setup Z — or, for a tilt, its tool orientation — filled from a
- * face clicked on the part, with Flip. Under it, what's wrong with the pick (D-48, D-52).
+ * A Z axis being picked: its row filled from a face clicked on the part, with Flip, and under it
+ * what's wrong with the pick (D-48, D-52). In a box of its own (`AimBox`), or in a card's Z axis
+ * section, which is outlined while it takes the clicks (`prompt` off).
  */
-export const AimBox: FC<{
-  name: string
-  icon: Icon
-  /** The colour the folder is drawn in: the picked direction's, or the folder's own for a tilt. */
-  color: string | undefined
-  onClose: () => void
-  /** “Setup Z”, or “Tool orientation” for a tilt. */
+export const AimRow: FC<{
+  /** “Part side facing up”, or “Tool Z” for a frame. */
   rowLabel: string
   /** The direction picked, as a folder names its own; null with nothing picked yet. */
   direction: string | null
+  color: string | undefined
   onFlip: () => void
   /** A click on a face with no axis. */
   miss: boolean
   taken: { name: string; onOpen: () => void } | null
   nudging: boolean
+  /** Say what to click while nothing is picked. */
+  prompt?: boolean | undefined
+  /** An axis picked again: the one it has now, shown until a face is picked. */
+  current?: string | undefined
+}> = ({ rowLabel, direction, color, onFlip, miss, taken, nudging, prompt = false, current }) => (
+  <div className="flex flex-col gap-2">
+    <div
+      data-tour="plan-aim"
+      data-nudging={nudging || undefined}
+      className={cn('rounded', nudging && 'outline outline-2 outline-orange-500')}
+    >
+      <DirectionRows
+        rows={[
+          {
+            key: 'z',
+            label: rowLabel,
+            color: direction || current ? color : undefined,
+            direction: direction ?? current ?? 'Click a face',
+            action: direction ? <FlipButton onFlip={onFlip} /> : undefined,
+          },
+        ]}
+      />
+    </div>
+    {nudging ? (
+      <Note kind="attention" className="font-semibold">
+        Confirm or Discard first.
+      </Note>
+    ) : null}
+    {prompt && !direction && !miss ? (
+      <p className="text-sm text-gray-500 dark:text-zinc-400">
+        Click a flat face on the part for {rowLabel}, or a hole along its axis.
+      </p>
+    ) : null}
+    {miss ? (
+      <p role="status" className="text-sm text-orange-700">
+        Pick a flat face or a round one.
+      </p>
+    ) : null}
+    {taken ? (
+      // The button beside the live region, not in it: only the sentence is announced.
+      <div className="flex items-center gap-2 text-sm text-orange-700">
+        <p role="status">{taken.name} already faces this way.</p>
+        <Button variant="secondary" size="sm" onClick={taken.onOpen}>
+          Open {taken.name}
+        </Button>
+      </div>
+    ) : null}
+  </div>
+)
+
+/**
+ * A new setup's Z axis or a new frame's tool direction being picked, laid out as the card it
+ * becomes: its name and its row (`AimRow`). A setup's or frame's direction picked again is picked in
+ * its own card.
+ */
+export const AimBox: FC<{
+  name: string
+  icon: Icon
+  /** The colour the setup or frame is drawn in: the picked direction's. */
+  color: string | undefined
+  onClose: () => void
+  /** Its Machine Z or Tool Z row being picked (`AimRow`). */
+  row: ReactNode
   footer: Footer
   onDiscard: () => void
   onConfirm: () => void
-}> = ({
-  name,
-  icon,
-  color,
-  onClose,
-  rowLabel,
-  direction,
-  onFlip,
-  miss,
-  taken,
-  nudging,
-  footer,
-  ...actions
-}) => (
+}> = ({ name, icon, color, onClose, row, footer, onDiscard, onConfirm }) => (
   <section aria-label={`${name} details`} className={GLASS}>
     <div className="min-h-0 flex-1 overflow-y-auto">
       <CardHeader
@@ -1368,51 +1498,9 @@ export const AimBox: FC<{
         closeLabel="Stop picking"
         onClose={onClose}
       />
-      <div className="flex flex-col gap-2 px-3 pb-3">
-        <div
-          data-tour="plan-aim"
-          data-nudging={nudging || undefined}
-          className={cn('rounded', nudging && 'outline outline-2 outline-orange-500')}
-        >
-          <DirectionRows
-            rows={[
-              {
-                key: 'z',
-                label: rowLabel,
-                color: direction ? color : undefined,
-                direction: direction ?? 'Click a face',
-                action: direction ? <FlipButton onFlip={onFlip} /> : undefined,
-              },
-            ]}
-          />
-        </div>
-        {nudging ? (
-          <Note kind="attention" className="font-semibold">
-            Confirm or Discard first.
-          </Note>
-        ) : null}
-        {!direction && !miss ? (
-          <p className="text-sm text-gray-500 dark:text-zinc-400">
-            Click a flat face on the part for {rowLabel}, or a hole along its axis.
-          </p>
-        ) : null}
-        {miss ? (
-          <p role="status" className="text-sm text-orange-700">
-            Pick a flat face or a round one.
-          </p>
-        ) : null}
-        {taken ? (
-          // The button beside the live region, not in it: only the sentence is announced.
-          <div className="flex items-center gap-2 text-sm text-orange-700">
-            <p role="status">{taken.name} already faces this way.</p>
-            <Button variant="secondary" size="sm" onClick={taken.onOpen}>
-              Open {taken.name}
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      <div className="px-3 pb-3">{row}</div>
     </div>
-    <BoxFooter footer={footer} {...actions} />
+    <BoxFooter footer={footer} onDiscard={onDiscard} onConfirm={onConfirm} />
   </section>
 )
 
